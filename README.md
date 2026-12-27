@@ -1,2 +1,41 @@
-# open-workbench
-Free, privacy-first work opportunity evaluator and tracker for jobseekers and freelancers.
+# Open Workbench
+
+A free, MIT-licensed, local-first browser toolkit for people seeking jobs and freelance work. **Early alpha (0.1.0).** No paid API, account, installation or tracking service required.
+
+## Try it
+
+Download the standalone [index.html](index.html) from the repository and open it in a modern browser. The synthetic example mode is separate from your saved records. You can also open it with a local static server.
+
+## What works today
+
+- **Freelance calculator:** gross project pay less entered platform fees and expenses; total hours include delivery and unpaid admin/bidding. Compare estimated effective hourly earnings with your own target. No taxes, exchange-rate conversion, refunds or guarantees; all figures use one selected currency.
+- **Opportunity check:** explicit Yes/No/Not sure answers for five warning signs, with verification steps. It does not certify employers, identify scams automatically or perform a background check. See [FTC job scams guidance](https://consumer.ftc.gov/articles/job-scams).
+- **Application tracker:** add, edit, filter and delete job/freelance opportunities, track stages, add follow-up dates and optional notes, and export/restore validated JSON backups.
+- **Example mode:** isolated synthetic entries; your saved records are unchanged.
+
+The app does not search job boards, match resumes, generate proposals, send applications, predict hiring, collect information about applicants, verify businesses, or make employment decisions. Those are potential extensions only after validation with real users. It never asks for passwords or API keys.
+
+## Privacy
+
+Records are stored in browser local storage, not transmitted to a server. Local storage and exported JSON are not app-encrypted; avoid sensitive data or credentials. Save backups securely. Clearing browser data or changing devices/origins may remove access. Corrupt or changed storage blocks writes instead of silently replacing existing records. The stale-state guard is not a cross-tab transaction lock.
+
+The standalone page uses a hash-based Content Security Policy that blocks network connections and arbitrary scripts. Explicit user-clicked external reference/listing links open third-party sites; their privacy policies apply. GitHub hosting, if enabled, may receive normal page-request information.
+
+## Development
+
+Requires Python 3 and Node.js; no runtime dependencies.
+
+```sh
+python3 build.py
+node --test test-core.cjs
+# Optional real Chromium smoke test with Playwright installed:
+python3 smoke-test.py
+```
+
+Never commit actual job applicant data, private URLs, employer records or credentials. Synthetic fixtures only. Check generated HTML consistency and tests before opening a PR.
+
+## Pilot
+
+We welcome specific, honest usability feedback and reproducible bug reports from genuine users. Test with the example mode first. Please do not include resumes, contact details, private correspondence or bank/account data in public issues. Free core access is the starting principle; no commercial features or commitments currently exist.
+
+MIT license.
