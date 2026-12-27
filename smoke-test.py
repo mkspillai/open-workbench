@@ -78,11 +78,11 @@ with sync_playwright() as p:
             tab.get_by_label('Opportunity title').fill(title)
         # Hold the cooperative write lock as a third operation, then queue both saves.
         first.evaluate("""() => {window.releaseQA=null;window.qaLock=navigator.locks.request('open-workbench.v1',()=>new Promise(resolve=>{window.releaseQA=resolve;}));}""")
-        first.wait_for_function('window.releaseQA !== null')
+        first.wait_for_function('() => window.releaseQA !== null')
         first.get_by_role('button',name='Save opportunity',exact=True).click()
-        first.wait_for_function("navigator.locks.query().then(q=>q.pending.length===1)")
+        first.wait_for_function("() => navigator.locks.query().then(q=>q.pending.length===1)")
         second.get_by_role('button',name='Save opportunity',exact=True).click()
-        first.wait_for_function("navigator.locks.query().then(q=>q.pending.length===2)")
+        first.wait_for_function("() => navigator.locks.query().then(q=>q.pending.length===2)")
         first.evaluate('window.releaseQA()')
         first.get_by_role('heading',name='First tab').wait_for()
         second.get_by_text('Saved records changed in another tab.').wait_for()
@@ -106,7 +106,7 @@ with sync_playwright() as p:
         valid=json.dumps(recovered).encode()
         def load_file(t,content):
             t.locator('#backup-file').set_input_files({"name":"backup.json","mimeType":"application/json","buffer":content})
-            t.wait_for_function("document.querySelector('#backup-file').value === ''")
+            t.wait_for_function("() => document.querySelector('#backup-file').value === ''")
         def raw(t):
             return t.evaluate("localStorage.getItem('open-workbench.v1')")
         prompts=[]
@@ -142,9 +142,9 @@ with sync_playwright() as p:
         holder=ctx.new_page()
         holder.goto(url)
         holder.evaluate("""() => {window.releaseQA=null;window.qaLock=navigator.locks.request('open-workbench.v1',()=>new Promise(r=>window.releaseQA=r));}""")
-        holder.wait_for_function('window.releaseQA !== null')
+        holder.wait_for_function('() => window.releaseQA !== null')
         tab.locator('#backup-file').set_input_files({"name":"backup.json","mimeType":"application/json","buffer":valid})
-        holder.wait_for_function("navigator.locks.query().then(q=>q.pending.length===1)")
+        holder.wait_for_function("() => navigator.locks.query().then(q=>q.pending.length===1)")
         intervening='{"version":1,"records":[]}'
         holder.evaluate("(v)=>localStorage.setItem('open-workbench.v1',v)",intervening)
         holder.evaluate('window.releaseQA()')
