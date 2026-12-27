@@ -1,20 +1,28 @@
 'use strict';
 const W=Workbench, $=s=>document.querySelector(s), STORAGE='open-workbench.v1';
-let data={version:1,records:[]}, rawAtLoad=null, blocked=false, view='dashboard', sample=false, editing=null, timer, mutating=false;
+let data={version:1,records:[]}, rawAtLoad=null, storageState='ready', view='dashboard', sample=false, editing=null, timer, mutating=false;
 let filters={query:'',stage:'all',type:'all'};
 const demoRecords=[{id:'demo1',title:'Reporting dashboard project',company:'Example client',type:'freelance',stage:'Saved',followup:'',notes:'Synthetic example only: confirm scope and delivery hours.',source:''},{id:'demo2',title:'Operations analyst',company:'Example employer',type:'job',stage:'Interview',followup:'',notes:'Synthetic example only: prepare questions about responsibilities.',source:''}];
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function announce(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#notice').hidden=true,5000);}
 function storageWarning(text){$('#storage-warning').textContent=text;$('#storage-warning').hidden=false;}
-try{rawAtLoad=localStorage.getItem(STORAGE);if(rawAtLoad!==null)data=W.validate(JSON.parse(rawAtLoad));}catch{blocked=true;storageWarning('Saved data could not be read. It has not been overwritten. Try another browser or recover your backup.');}
-async function persist(next,expectedRaw=rawAtLoad){
+// Keep a successful raw read even when decoding fails; never replace it on load.
+try{rawAtLoad=localStorage.getItem(STORAGE);}catch{storageState='unavailable';storageWarning('Browser storage could not be accessed. No saved records were changed. Enable storage and reload before restoring a backup.');}
+if(storageState==='ready'&&rawAtLoad!==null){
+  try{data=W.validate(JSON.parse(rawAtLoad));}catch{storageState='corrupt';storageWarning('Saved records could not be decoded. They have not been overwritten. Restore a valid backup in Data & privacy only if you choose to replace the unreadable data.');}
+}
+async function persist(next,expectedRaw=rawAtLoad,{recoverCorrupt=false}={}){
   if(sample)throw Error('Exit the example before changing your own records.');
-  if(blocked)throw Error('Browser storage is blocked; changes were not saved.');
-  if(!navigator.locks)throw Error('Safe record updates require a browser with Web Locks. Your existing records can still be exported.');
+  if(storageState==='unavailable')throw Error('Browser storage is unavailable; changes were not saved.');
+  if(storageState==='corrupt'&&!recoverCorrupt)throw Error('Saved records are unreadable. Restore a valid backup before editing.');
+  if(!navigator.locks)throw Error('Safe record updates require a browser with Web Locks. Your existing readable records can still be exported.');
   const validated=W.validate(next),raw=JSON.stringify(validated);
   await navigator.locks.request(STORAGE,()=>{
     if(rawAtLoad!==expectedRaw||localStorage.getItem(STORAGE)!==expectedRaw)throw Error('Saved records changed in another tab. Reload before making changes.');
-    localStorage.setItem(STORAGE,raw);rawAtLoad=raw;data=validated;
+    // A failed setItem must leave the old value and in-memory recovery state intact.
+    localStorage.setItem(STORAGE,raw);
+    rawAtLoad=raw;data=validated;storageState='ready';
+    $('#storage-warning').hidden=true;
   });
 }
 function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
@@ -47,16 +55,27 @@ function render(){document.querySelectorAll('[data-view]').forEach(b=>{const a=b
   if(view==='data')$('#backup-file').addEventListener('change',restore);
 }
 function go(v){view=v;render();$('#main').focus();window.scrollTo(0,0);}
-function openEditor(id){if(sample){announce('Exit example mode to add a real opportunity.');return;}editing=id;const r=id?data.records.find(x=>x.id===id):null;if(id&&!r)return;const f=$('#record-form');f.reset();$('#stage-select').innerHTML=W.stages.map(s=>'<option>'+s+'</option>').join('');if(r)for(const k of ['title','company','type','stage','followup','source','notes'])f.elements[k].value=r[k];$('#editor-title').textContent=id?'Edit opportunity':'Save opportunity';$('#record-error').textContent='';$('#editor').showModal();}
+function openEditor(id){if(sample){announce('Exit example mode to add a real opportunity.');return;}if(storageState!=='ready'){announce('Saved records are unavailable. Review the storage warning before editing.');return;}editing=id;const r=id?data.records.find(x=>x.id===id):null;if(id&&!r)return;const f=$('#record-form');f.reset();$('#stage-select').innerHTML=W.stages.map(s=>'<option>'+s+'</option>').join('');if(r)for(const k of ['title','company','type','stage','followup','source','notes'])f.elements[k].value=r[k];$('#editor-title').textContent=id?'Edit opportunity':'Save opportunity';$('#record-error').textContent='';$('#editor').showModal();}
 $('#record-form').addEventListener('submit',async e=>{e.preventDefault();if(mutating)return;mutating=true;try{const x=Object.fromEntries(new FormData(e.target));x.id=editing||crypto.randomUUID();const r=W.record(x);await persist({version:1,records:editing?data.records.map(q=>q.id===editing?r:q):[...data.records,r]});$('#editor').close();go('tracker');announce('Opportunity saved.');}catch(err){$('#record-error').textContent=err.message;}finally{mutating=false;}});
 $('#cancel-editor').addEventListener('click',()=>{if(!mutating)$('#editor').close();});
 $('#editor').addEventListener('cancel',e=>{if(mutating)e.preventDefault();});
 function download(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='open-workbench-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
-async function restore(e){const f=e.target.files[0];if(!f||mutating)return;mutating=true;const expectedRaw=rawAtLoad;try{if(sample)throw Error('Exit example mode first.');if(f.size>5_000_000)throw Error('Backup exceeds 5 MB.');const next=W.validate(JSON.parse(await f.text()));if(confirm('Replace your current records with '+next.records.length+' validated records? Export a backup first if needed.')){await persist(next,expectedRaw);render();announce('Backup restored.');}}catch(err){announce(err.message);}finally{mutating=false;e.target.value='';}}
+async function restore(e){
+  const f=e.target.files[0];if(!f||mutating)return;mutating=true;
+  const expectedRaw=rawAtLoad,recoverCorrupt=storageState==='corrupt';
+  try{
+    if(sample)throw Error('Exit example mode first.');
+    if(storageState==='unavailable')throw Error('Browser storage is unavailable. Enable storage and reload before restoring a backup.');
+    if(f.size>5_000_000)throw Error('Backup exceeds 5 MB.');
+    const next=W.validate(JSON.parse(await f.text()));
+    const prompt=recoverCorrupt?'Replace the unreadable saved data with '+next.records.length+' validated backup records? This replacement cannot be undone.':'Replace your current records with '+next.records.length+' validated records? Export a backup first if needed.';
+    if(confirm(prompt)){await persist(next,expectedRaw,{recoverCorrupt});render();announce('Backup restored.');}
+  }catch(err){announce(err.message);}finally{mutating=false;e.target.value='';}
+}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||mutating)return;try{if(b.dataset.view){go(b.dataset.view);return;}if(b.id==='sample'){sample=true;filters={query:'',stage:'all',type:'all'};go('dashboard');return;}const a=b.dataset.action;if(!a)return;
   if(a.startsWith('go-'))go(a.slice(3));else if(a==='exit-sample'){sample=false;filters={query:'',stage:'all',type:'all'};go('dashboard');}
   else if(a==='add')openEditor(null);else if(a.startsWith('edit:'))openEditor(a.slice(5));else if(a.startsWith('delete:')){if(confirm('Delete this opportunity?')){mutating=true;try{await persist({version:1,records:data.records.filter(r=>r.id!==a.slice(7))});render();announce('Opportunity deleted.');}finally{mutating=false;}}}
-  else if(a==='export'){if(blocked)throw Error('Original readable records are unavailable; refusing to export an empty substitute.');download();}
+  else if(a==='export'){if(storageState!=='ready')throw Error('Original readable records are unavailable; refusing to export an empty substitute.');download();}
   else if(a==='restore'){if(sample)throw Error('Exit example mode first.');$('#backup-file').click();}
 }catch(err){announce(err.message);}});
 render();

@@ -3,6 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import tempfile
 import os
+import json
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from threading import Thread
@@ -90,7 +91,78 @@ with sync_playwright() as p:
         second.get_by_role('button',name='Application tracker').click()
         second.get_by_role('heading',name='First tab').wait_for()
         ctx.close()
+        # Corrupt storage is recoverable only through a validated, confirmed backup.
+        ctx=b.new_context()
+        tab=ctx.new_page()
+        tab.goto(url)
+        corrupt='{"version":1,"records":['
+        tab.evaluate("(raw)=>localStorage.setItem('open-workbench.v1',raw)",corrupt)
+        tab.reload()
+        tab.locator('#storage-warning').wait_for()
+        tab.get_by_role('button',name='Add opportunity').first.click()
+        assert not tab.locator('#editor').is_visible()
+        tab.get_by_role('button',name='Data & privacy').click()
+        recovered={"version":1,"records":[{"id":"restored","title":"Recovered job","company":"QA","type":"job","stage":"Saved","followup":"","notes":"","source":""}]}
+        valid=json.dumps(recovered).encode()
+        def load_file(t,content):
+            t.locator('#backup-file').set_input_files({"name":"backup.json","mimeType":"application/json","buffer":content})
+            t.wait_for_function("document.querySelector('#backup-file').value === ''")
+        def raw(t):
+            return t.evaluate("localStorage.getItem('open-workbench.v1')")
+        prompts=[]
+        def cancel(d):
+            prompts.append(d.message)
+            d.dismiss()
+        def accept(d):
+            prompts.append(d.message)
+            d.accept()
+        tab.on('dialog',cancel)
+        for invalid in (b'{',b'{"version":1,"records":null}'):
+            load_file(tab,invalid)
+            assert raw(tab)==corrupt and not prompts
+        load_file(tab,valid)
+        assert raw(tab)==corrupt and tab.locator('#storage-warning').is_visible()
+        assert 'unreadable saved data' in prompts[-1] and 'cannot be undone' in prompts[-1]
+        tab.remove_listener('dialog',cancel)
+        tab.on('dialog',accept)
+        tab.evaluate("""() => {window.qaSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='open-workbench.v1')throw new DOMException('QA write denied','QuotaExceededError');return window.qaSet.call(this,k,v);};}""")
+        load_file(tab,valid)
+        tab.get_by_text('QA write denied').wait_for()
+        assert raw(tab)==corrupt and tab.locator('#storage-warning').is_visible()
+        tab.evaluate('Storage.prototype.setItem=window.qaSet')
+        denied=ctx.new_page()
+        denied.add_init_script("""() => {const get=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='open-workbench.v1')throw new DOMException('QA read denied','SecurityError');return get.call(this,k);};}""")
+        denied.goto(url)
+        denied.locator('#storage-warning').wait_for()
+        denied.get_by_role('button',name='Data & privacy').click()
+        load_file(denied,valid)
+        denied.get_by_text('Browser storage is unavailable. Enable storage and reload before restoring a backup.').wait_for()
+        assert raw(tab)==corrupt
+        denied.close()
+        holder=ctx.new_page()
+        holder.goto(url)
+        holder.evaluate("""() => {window.releaseQA=null;window.qaLock=navigator.locks.request('open-workbench.v1',()=>new Promise(r=>window.releaseQA=r));}""")
+        holder.wait_for_function('window.releaseQA !== null')
+        tab.locator('#backup-file').set_input_files({"name":"backup.json","mimeType":"application/json","buffer":valid})
+        holder.wait_for_function("navigator.locks.query().then(q=>q.pending.length===1)")
+        intervening='{"version":1,"records":[]}'
+        holder.evaluate("(v)=>localStorage.setItem('open-workbench.v1',v)",intervening)
+        holder.evaluate('window.releaseQA()')
+        tab.get_by_text('Saved records changed in another tab.').wait_for()
+        assert raw(tab)==intervening
+        holder.close()
+        tab.evaluate("(v)=>localStorage.setItem('open-workbench.v1',v)",corrupt)
+        tab.reload()
+        tab.get_by_role('button',name='Data & privacy').click()
+        load_file(tab,valid)
+        tab.get_by_text('Backup restored.').wait_for()
+        assert not tab.locator('#storage-warning').is_visible()
+        assert json.loads(raw(tab))==recovered
+        tab.reload()
+        tab.get_by_role('button',name='Application tracker').click()
+        tab.get_by_role('heading',name='Recovered job').wait_for()
+        ctx.close()
     finally:
         server.shutdown(); server.server_close()
     b.close()
-print('Browser smoke passed: project economics, warnings, edit, sample isolation, persistence, backup/restore, mobile and serialized cross-tab writes.')
+print('Browser smoke passed: project economics, warnings, edit, sample isolation, persistence, backup/restore, mobile and serialized cross-tab writes, corrupt-data recovery and denied/stale recovery protection.')
