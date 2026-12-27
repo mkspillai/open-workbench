@@ -2,8 +2,12 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import tempfile
+import os
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from threading import Thread
 with sync_playwright() as p:
-    b=p.chromium.launch(headless=True,args=['--no-sandbox'])
+    b=p.chromium.launch(headless=True,args=['--no-sandbox'],executable_path=os.environ.get('CHROMIUM_PATH'))
     page=b.new_page(viewport={'width':1280,'height':900},accept_downloads=True)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
@@ -60,5 +64,33 @@ with sync_playwright() as p:
     page.set_viewport_size({'width':390,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth === window.innerWidth')
     assert not errors,errors
+    # Same-origin tabs must serialize writes and reject a stale queued mutation.
+    server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(Path(__file__).parent)))
+    Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        url=f'http://127.0.0.1:{server.server_port}/index.html'
+        ctx=b.new_context()
+        first=ctx.new_page(); second=ctx.new_page()
+        for tab,title in [(first,'First tab'),(second,'Stale tab')]:
+            tab.goto(url)
+            tab.get_by_role('button',name='Add opportunity').first.click()
+            tab.get_by_label('Opportunity title').fill(title)
+        # Hold the cooperative write lock as a third operation, then queue both saves.
+        first.evaluate("""() => {window.releaseQA=null;window.qaLock=navigator.locks.request('open-workbench.v1',()=>new Promise(resolve=>{window.releaseQA=resolve;}));}""")
+        first.wait_for_function('window.releaseQA !== null')
+        first.get_by_role('button',name='Save opportunity',exact=True).click()
+        first.wait_for_function("navigator.locks.query().then(q=>q.pending.length===1)")
+        second.get_by_role('button',name='Save opportunity',exact=True).click()
+        first.wait_for_function("navigator.locks.query().then(q=>q.pending.length===2)")
+        first.evaluate('window.releaseQA()')
+        first.get_by_role('heading',name='First tab').wait_for()
+        second.get_by_text('Saved records changed in another tab.').wait_for()
+        assert first.evaluate("JSON.parse(localStorage.getItem('open-workbench.v1')).records.map(r=>r.title)")==['First tab']
+        second.reload()
+        second.get_by_role('button',name='Application tracker').click()
+        second.get_by_role('heading',name='First tab').wait_for()
+        ctx.close()
+    finally:
+        server.shutdown(); server.server_close()
     b.close()
-print('Browser smoke passed: project economics, warnings, edit, sample isolation, persistence, backup/restore and mobile.')
+print('Browser smoke passed: project economics, warnings, edit, sample isolation, persistence, backup/restore, mobile and serialized cross-tab writes.')

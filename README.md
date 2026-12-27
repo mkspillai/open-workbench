@@ -4,7 +4,7 @@ A free, MIT-licensed, local-first browser toolkit for people seeking jobs and fr
 
 ## Try it
 
-Download the standalone [index.html](index.html) from the repository and open it in a modern browser. The synthetic example mode is separate from your saved records. You can also open it with a local static server.
+Download the standalone [index.html](index.html) from the repository and open it in a modern browser supporting Web Locks (writes require a secure context such as HTTPS or localhost). The synthetic example mode is separate from your saved records. You can also open it with a local static server.
 
 ## What works today
 
@@ -17,7 +17,7 @@ The app does not search job boards, match resumes, generate proposals, send appl
 
 ## Privacy
 
-Records are stored in browser local storage, not transmitted to a server. Local storage and exported JSON are not app-encrypted; avoid sensitive data or credentials. Save backups securely. Clearing browser data or changing devices/origins may remove access. Corrupt or changed storage blocks writes instead of silently replacing existing records. The stale-state guard is not a cross-tab transaction lock.
+Records are stored in browser local storage, not transmitted to a server. Local storage and exported JSON are not app-encrypted; avoid sensitive data or credentials. Save backups securely. Clearing browser data or changing devices/origins may remove access. Corrupt or changed storage blocks writes instead of silently replacing existing records. Writes are serialized with the Web Locks API and rejected if a different tab changed the saved records since this tab loaded. Browsers without Web Locks cannot change records, but readable records remain exportable. This protects cooperating tabs running this version on the same origin, not older versions or other scripts modifying storage.
 
 The standalone page uses a hash-based Content Security Policy that blocks network connections and arbitrary scripts. Explicit user-clicked external reference/listing links open third-party sites; their privacy policies apply. GitHub hosting, if enabled, may receive normal page-request information.
 

@@ -1,16 +1,21 @@
 'use strict';
 const W=Workbench, $=s=>document.querySelector(s), STORAGE='open-workbench.v1';
-let data={version:1,records:[]}, rawAtLoad=null, blocked=false, view='dashboard', sample=false, editing=null, timer;
+let data={version:1,records:[]}, rawAtLoad=null, blocked=false, view='dashboard', sample=false, editing=null, timer, mutating=false;
 let filters={query:'',stage:'all',type:'all'};
 const demoRecords=[{id:'demo1',title:'Reporting dashboard project',company:'Example client',type:'freelance',stage:'Saved',followup:'',notes:'Synthetic example only: confirm scope and delivery hours.',source:''},{id:'demo2',title:'Operations analyst',company:'Example employer',type:'job',stage:'Interview',followup:'',notes:'Synthetic example only: prepare questions about responsibilities.',source:''}];
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function announce(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#notice').hidden=true,5000);}
 function storageWarning(text){$('#storage-warning').textContent=text;$('#storage-warning').hidden=false;}
 try{rawAtLoad=localStorage.getItem(STORAGE);if(rawAtLoad!==null)data=W.validate(JSON.parse(rawAtLoad));}catch{blocked=true;storageWarning('Saved data could not be read. It has not been overwritten. Try another browser or recover your backup.');}
-function persist(next){if(sample)throw Error('Exit the example before changing your own records.');if(blocked)throw Error('Browser storage is blocked; changes were not saved.');
+async function persist(next,expectedRaw=rawAtLoad){
+  if(sample)throw Error('Exit the example before changing your own records.');
+  if(blocked)throw Error('Browser storage is blocked; changes were not saved.');
+  if(!navigator.locks)throw Error('Safe record updates require a browser with Web Locks. Your existing records can still be exported.');
   const validated=W.validate(next),raw=JSON.stringify(validated);
-  if(localStorage.getItem(STORAGE)!==rawAtLoad)throw Error('Saved records changed in another tab. Reload before making changes.');
-  localStorage.setItem(STORAGE,raw);rawAtLoad=raw;data=validated;
+  await navigator.locks.request(STORAGE,()=>{
+    if(rawAtLoad!==expectedRaw||localStorage.getItem(STORAGE)!==expectedRaw)throw Error('Saved records changed in another tab. Reload before making changes.');
+    localStorage.setItem(STORAGE,raw);rawAtLoad=raw;data=validated;
+  });
 }
 function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 const recs=()=>sample?demoRecords:data.records;
@@ -43,13 +48,14 @@ function render(){document.querySelectorAll('[data-view]').forEach(b=>{const a=b
 }
 function go(v){view=v;render();$('#main').focus();window.scrollTo(0,0);}
 function openEditor(id){if(sample){announce('Exit example mode to add a real opportunity.');return;}editing=id;const r=id?data.records.find(x=>x.id===id):null;if(id&&!r)return;const f=$('#record-form');f.reset();$('#stage-select').innerHTML=W.stages.map(s=>'<option>'+s+'</option>').join('');if(r)for(const k of ['title','company','type','stage','followup','source','notes'])f.elements[k].value=r[k];$('#editor-title').textContent=id?'Edit opportunity':'Save opportunity';$('#record-error').textContent='';$('#editor').showModal();}
-$('#record-form').addEventListener('submit',e=>{e.preventDefault();try{const x=Object.fromEntries(new FormData(e.target));x.id=editing||crypto.randomUUID();const r=W.record(x);persist({version:1,records:editing?data.records.map(q=>q.id===editing?r:q):[...data.records,r]});$('#editor').close();go('tracker');announce('Opportunity saved.');}catch(err){$('#record-error').textContent=err.message;}});
-$('#cancel-editor').addEventListener('click',()=>$('#editor').close());
+$('#record-form').addEventListener('submit',async e=>{e.preventDefault();if(mutating)return;mutating=true;try{const x=Object.fromEntries(new FormData(e.target));x.id=editing||crypto.randomUUID();const r=W.record(x);await persist({version:1,records:editing?data.records.map(q=>q.id===editing?r:q):[...data.records,r]});$('#editor').close();go('tracker');announce('Opportunity saved.');}catch(err){$('#record-error').textContent=err.message;}finally{mutating=false;}});
+$('#cancel-editor').addEventListener('click',()=>{if(!mutating)$('#editor').close();});
+$('#editor').addEventListener('cancel',e=>{if(mutating)e.preventDefault();});
 function download(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='open-workbench-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
-async function restore(e){const f=e.target.files[0];if(!f)return;try{if(sample)throw Error('Exit example mode first.');if(f.size>5_000_000)throw Error('Backup exceeds 5 MB.');const next=W.validate(JSON.parse(await f.text()));if(confirm('Replace your current records with '+next.records.length+' validated records? Export a backup first if needed.')){persist(next);render();announce('Backup restored.');}}catch(err){announce(err.message);}finally{e.target.value='';}}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;try{if(b.dataset.view){go(b.dataset.view);return;}if(b.id==='sample'){sample=true;filters={query:'',stage:'all',type:'all'};go('dashboard');return;}const a=b.dataset.action;if(!a)return;
+async function restore(e){const f=e.target.files[0];if(!f||mutating)return;mutating=true;const expectedRaw=rawAtLoad;try{if(sample)throw Error('Exit example mode first.');if(f.size>5_000_000)throw Error('Backup exceeds 5 MB.');const next=W.validate(JSON.parse(await f.text()));if(confirm('Replace your current records with '+next.records.length+' validated records? Export a backup first if needed.')){await persist(next,expectedRaw);render();announce('Backup restored.');}}catch(err){announce(err.message);}finally{mutating=false;e.target.value='';}}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||mutating)return;try{if(b.dataset.view){go(b.dataset.view);return;}if(b.id==='sample'){sample=true;filters={query:'',stage:'all',type:'all'};go('dashboard');return;}const a=b.dataset.action;if(!a)return;
   if(a.startsWith('go-'))go(a.slice(3));else if(a==='exit-sample'){sample=false;filters={query:'',stage:'all',type:'all'};go('dashboard');}
-  else if(a==='add')openEditor(null);else if(a.startsWith('edit:'))openEditor(a.slice(5));else if(a.startsWith('delete:')){if(confirm('Delete this opportunity?')){persist({version:1,records:data.records.filter(r=>r.id!==a.slice(7))});render();announce('Opportunity deleted.');}}
+  else if(a==='add')openEditor(null);else if(a.startsWith('edit:'))openEditor(a.slice(5));else if(a.startsWith('delete:')){if(confirm('Delete this opportunity?')){mutating=true;try{await persist({version:1,records:data.records.filter(r=>r.id!==a.slice(7))});render();announce('Opportunity deleted.');}finally{mutating=false;}}}
   else if(a==='export'){if(blocked)throw Error('Original readable records are unavailable; refusing to export an empty substitute.');download();}
   else if(a==='restore'){if(sample)throw Error('Exit example mode first.');$('#backup-file').click();}
 }catch(err){announce(err.message);}});
