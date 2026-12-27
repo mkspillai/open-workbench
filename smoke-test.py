@@ -30,7 +30,7 @@ with sync_playwright() as p:
     page.get_by_role('heading',name='QA job').wait_for()
     assert page.locator('#qa-xss').count()==0
     page.get_by_role('button',name='Edit',exact=True).click()
-    page.locator('#editor').get_by_label('Stage',exact=True).select_option('Interview')
+    page.locator('#editor').get_by_role('combobox',name='Stage',exact=True).select_option('Interview')
     page.get_by_role('button',name='Save opportunity',exact=True).click()
     page.locator('.entry .pill',has_text='Interview').wait_for()
     page.get_by_role('button',name='Explore an example').click()
