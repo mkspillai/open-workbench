@@ -4,7 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 import json, unittest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT=Path(__file__).parent
 RECORD={'version':1,'records':[{'id':'fictional','title':'Existing fictional role','company':'Example','type':'job','stage':'Saved','followup':'','notes':'fictional note','source':''}]}
@@ -109,7 +109,7 @@ class TrackerOptIn(unittest.TestCase):
         self.page.get_by_label('Opportunity title').fill('Unsaved draft')
         self.page.evaluate("localStorage.setItem('open-workbench.v1','{}')")
         click('Save opportunity')
-        self.page.wait_for_function("document.querySelector('#record-error').textContent.includes('changed in another tab')")
+        expect(self.page.locator("#record-error")).to_contain_text("changed in another tab", timeout=3000)
         self.assertEqual(self.page.get_by_label('Opportunity title').input_value(),'Unsaved draft')
         self.page.locator('#cancel-editor').click()
         click('Data & privacy')
