@@ -61,6 +61,9 @@ try:
               writes:window.privateStorageCalls.slice()
             })""")
         before=storage_snapshot()
+        # This app must not use IndexedDB or Cache Storage; equality alone would
+        # miss writes into pre-existing databases/caches. Fail closed in Chromium.
+        assert before['dbs']==[] and before['caches']==[]
         requests.clear()
         page.get_by_role('button',name='Private workspace').click()
         page.get_by_role('heading',name='Prototype — fictional text only').wait_for()
@@ -145,6 +148,15 @@ try:
         page.get_by_role('button',name='Private workspace').click()
         assert pfield.input_value()==''
 
+        # Direct lifecycle events exercise both handlers even when Playwright
+        # disables Chromium's back/forward cache (fresh navigation is not proof).
+        for event in ('pagehide','pageshow'):
+            pfield.fill(profile);jfield.fill(job)
+            assert not export.is_disabled()
+            page.evaluate('(name)=>window.dispatchEvent(new Event(name))',event)
+            assert pfield.input_value()=='' and jfield.input_value()=='' and export.is_disabled(), f'Lifecycle clearing failed: {event}'
+            assert storage_snapshot()==before
+
         # Reload and history navigation clear the private form state.
         pfield.fill(profile);jfield.fill(job)
         page.reload()
@@ -159,6 +171,7 @@ try:
         assert all(x in (url,url+'?return=1') for x in requests),requests
         assert 'CANARY' not in str(storage_snapshot())
         assert storage_snapshot()['local']==before['local']
+        assert storage_snapshot()['dbs']==[] and storage_snapshot()['caches']==[]
 
         framed=ctx.new_page()
         framed.set_content('<iframe title="Embedded test" src="'+url+'"></iframe>')

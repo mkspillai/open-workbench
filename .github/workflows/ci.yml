@@ -21,3 +21,18 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python smoke-test.py
       - run: python test-private.py
+      - name: Verify lifecycle regression detects removed handlers
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'git restore -- ui.js index.html' EXIT
+          for event in pagehide pageshow; do
+            git restore -- ui.js index.html
+            sed -i "/^window.addEventListener('${event}',/d" ui.js
+            python build.py
+            if python test-private.py > /tmp/private-mutation.log 2>&1; then
+              echo "Removed ${event} handler was not detected"
+              exit 1
+            fi
+            grep -F "AssertionError: Lifecycle clearing failed: ${event}" /tmp/private-mutation.log
+          done
