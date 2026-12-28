@@ -27,7 +27,12 @@ function cvRow(group,r,index){
   else{
     fields=field('title',group==='education'?'Qualification or course title':'Role or project title',r.title,240,false,group==='education'?'e.g. Introduction to spreadsheets':'e.g. Volunteer event assistant')+field('organization','Organization (optional)',r.organization);
     if(group==='education')fields+=field('date','Date (YYYY or YYYY-MM; optional)',r.date,7)+cvSelect(id+'.status','Status',[['unknown','Not specified'],['completed','Completed'],['in-progress','In progress']],r.status);
-    else fields+=field('start','Start (YYYY or YYYY-MM; optional)',r.start,7)+field('end','End (YYYY, YYYY-MM or present; optional)',r.end,7)+'<div class="wide">'+field('evidence','What did you actually do? Include tools, responsibilities or a result you know.',r.evidence,2000,true,'e.g. Prepared attendance lists for four events. If a result is unknown, leave it out.')+'</div>';
+    else fields+=field('start','Start (YYYY or YYYY-MM; optional)',r.start,7)+field('end','End (YYYY, YYYY-MM or present; optional)',r.end,7)+'<div class="wide">'+field('evidence','What did you actually do? Include tools, responsibilities or a result you know.',r.evidence,2000,true,'e.g. Prepared attendance lists for four events. If a result is unknown, leave it out.')+
+      '<details class="cv-writing-help"><summary>Help me write a factual statement</summary><p class="help">Answer in short phrases. Only include what you did or can verify. The writing aid combines your answers without inventing results or qualifications.</p>'+
+      field('actionText','What action did you take?',r.actionText,800,true,'e.g. Prepared weekly reports')+
+      field('methodText','Tools or methods (optional)',r.methodText,400,true,'e.g. Excel and a shared checklist')+
+      field('outcomeText','Known outcome (optional)',r.outcomeText,400,true,'e.g. Reports were reviewed by the team')+
+      button('Use these facts in the CV entry','cv-suggest:'+id,'secondary')+'</details></div>';
   }
   return '<fieldset class="cv-record" data-cv-record="'+esc(id)+'"><legend>'+esc(title)+'</legend><div class="formgrid">'+fields+'</div>'+cvConfirm(id,'These facts are accurate and can appear in my CV.',r.confirmed)+'<div class="actions">'+
     (index>0?button('Move up','cv-up:'+id,'secondary'):'')+button('Remove this entry','cv-remove:'+id,'danger')+'</div></fieldset>';
@@ -140,11 +145,17 @@ function cvAction(action){
   if(verb==='cv-add'&&Object.hasOwn(cvGroups,arg)){
     if(Object.keys(cvGroups).reduce((n,k)=>n+cvDraft[k].length,0)>=30){$('#cv-feedback').textContent='The CV supports up to 30 entries. Remove an entry before adding another.';return;}
     const row={id:'cv'+(++cvSerial),confirmed:false};
-    if(arg==='skills')row.text='';else{row.title='';row.organization='';if(arg==='education'){row.date='';row.status='unknown';}else{row.start='';row.end='';row.evidence='';}}
+    if(arg==='skills')row.text='';else{row.title='';row.organization='';if(arg==='education'){row.date='';row.status='unknown';}else{row.start='';row.end='';row.evidence='';row.actionText='';row.methodText='';row.outcomeText='';}}
     cvDraft[arg].push(row);cvReviewed=false;cvRender();$('#cv-builder').querySelector('[data-cv-record="'+row.id+'"] input')?.focus();return;
   }
   const found=cvFind(arg);if(!found)return;
   const {group,row}=found,list=cvDraft[group],index=list.indexOf(row);
+  if(verb==='cv-suggest'&&['experience','projects'].includes(group)){
+    let statement;try{statement=CVModel.factualStatement({action:row.actionText,method:row.methodText,outcome:row.outcomeText,language:cvDraft.language});}
+    catch{$('#cv-feedback').textContent='Enter an action you actually took and keep your answers within the field limits.';return;}
+    if(row.evidence&&row.evidence!==statement&&!confirm('Replace the existing CV statement with the answers you entered?'))return;
+    row.evidence=statement;row.confirmed=false;cvReviewed=false;cvRender();document.getElementById(row.id+'.evidence')?.focus();return;
+  }
   if(verb==='cv-remove'){if(!confirm('Remove this CV entry?'))return;list.splice(index,1);}
   else if(verb==='cv-up'&&index>0){[list[index-1],list[index]]=[list[index],list[index-1]];}else return;
   cvReviewed=false;cvRender();$('#cv-step-title')?.focus();

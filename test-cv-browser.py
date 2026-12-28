@@ -103,6 +103,11 @@ try:
         click('Next')
         click('Add project')
         page.get_by_label('Role or project title',exact=True).fill('Volunteer project')
+        builder.get_by_text('Help me write a factual statement',exact=True).click()
+        page.get_by_label('What action did you take?',exact=True).fill('Organized event check-in')
+        page.get_by_label('Tools or methods (optional)',exact=True).fill('Spreadsheet')
+        click('Use these facts in the CV entry')
+        assert page.get_by_label('What did you actually do? Include tools, responsibilities or a result you know.',exact=True).input_value()=='Organized event check-in\nTools or methods: Spreadsheet'
         malicious='<img id="cv-xss" src="https://example.invalid/cv" onerror="window.cvExecuted=true">'
         page.get_by_label('What did you actually do? Include tools, responsibilities or a result you know.',exact=True).fill(malicious)
         approve_all()
@@ -118,6 +123,12 @@ try:
         page.get_by_label('I checked the preview and approve the content for export.',exact=True).check()
         decisions.append(False);click('Download CV text');assert downloads==[]
         decisions.append(False);click('Print / Save as PDF');assert page.locator('#cv-print').inner_text()==''
+        ctx.set_offline(True)
+        with page.expect_download() as offline:
+            click('Download CV text')
+        assert 'CV-CANARY-Álvarez' in Path(offline.value.path()).read_text(encoding='utf-8')
+        offline.value.delete()
+        ctx.set_offline(False)
         click('Back');click('Back');click('Back')
         page.get_by_label('Name (optional)',exact=True).fill('CV-CANARY-New')
         assert not builder.locator('[data-cv-confirm="header"]').is_checked()

@@ -55,3 +55,14 @@ test('template recommendation depends on chosen context only, and user may overr
   assert.equal(CV.recommendTemplate('early-career'),'B');assert.equal(CV.recommendTemplate('transition'),'C');assert.equal(CV.recommendTemplate('experienced'),'A');assert.throws(()=>CV.recommendTemplate('age'));
   assert.equal(CV.compileCV(draft(profiles[0]),'C').variant,'C');
 });
+
+test('guided statement assembles only user-supplied facts; no invented outcomes or skill claims',()=>{
+  assert.equal(CV.factualStatement({action:'Prepared weekly reports',method:'Excel',outcome:'Reviewed by my team'}),'Prepared weekly reports\nTools or methods: Excel\nOutcome: Reviewed by my team');
+  assert.equal(CV.factualStatement({action:'Ayudé a visitantes',language:'es'}),'Ayudé a visitantes');
+  assert.throws(()=>CV.factualStatement({action:''}));
+  assert.throws(()=>CV.factualStatement({action:'a',method:'x'.repeat(401)}));
+});
+test('single known date is labeled as start or end, not an invented period',()=>{
+  const d=draft(profiles[0]);d.projects[0].end='';assert.ok(CV.compileCV(d,'A').plainText.includes('From 2025-10'));
+  d.projects[0].start='';d.projects[0].end='2026-05';assert.ok(CV.compileCV(d,'B').plainText.includes('Until 2026-05'));
+});

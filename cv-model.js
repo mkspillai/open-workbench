@@ -58,12 +58,19 @@ const CVModel=(()=>{
     if(JSON.stringify(out).length>maxTotal)error();
     return out;
   }
+  // Optional writing aid: only reassemble words supplied by the candidate.
+  function factualStatement({action,method='',outcome='',language='en'}={}){
+    if(!Object.hasOwn(labels,language))error();
+    const a=text(action,800,true,true),m=text(method,400,false,true),o=text(outcome,400,false,true);
+    const l=language==='es'?['Herramientas o métodos: ','Resultado: ']:['Tools or methods: ','Outcome: '];
+    return [a,m?l[0]+m:'',o?l[1]+o:''].filter(Boolean).join('\n');
+  }
   function compileCV(draft,variant){
     if(!Object.hasOwn(order,variant))error();
     const p=confirmedProfile(draft),l=labels[p.language];
     function range(r){
       if(r.start&&r.end)return r.start+' – '+(r.end==='present'?l.present:r.end);
-      return r.start||(r.end==='present'?l.present:r.end);
+      return r.start?(p.language==='es'?'Desde ':'From ')+r.start:r.end?(p.language==='es'?'Hasta ':'Until ')+(r.end==='present'?l.present:r.end):'';
     }
     const work=r=>[r.title,r.organization,range(r),r.evidence].filter(Boolean);
     const g={
@@ -77,6 +84,6 @@ const CVModel=(()=>{
     const sequence=[...header,...sections.flatMap(s=>[s.label,...s.records.flat()])];
     return {language:p.language,variant,header,sections,plainText:sequence.join('\n')+'\n'};
   }
-  return Object.freeze({compileCV,confirmedProfile,recommendTemplate});
+  return Object.freeze({compileCV,confirmedProfile,recommendTemplate,factualStatement});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=CVModel;
