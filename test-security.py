@@ -1,0 +1,23 @@
+import re,hashlib,base64,unittest,os,shutil,subprocess,sys,tempfile
+from pathlib import Path
+class Security(unittest.TestCase):
+    def test_csp(self):
+        html=(Path(__file__).parent/'index.html').read_text(encoding='utf-8')
+        scripts=re.findall(r'<script id="(core|ui)">(.*?)</script>',html,re.S)
+        self.assertEqual([x[0] for x in scripts],['core','ui'])
+        policy=re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"',html).group(1)
+        directives=dict(x.strip().split(maxsplit=1) for x in policy.split(';') if x.strip())
+        expected={"'sha256-"+base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()+"'" for _,s in scripts}
+        self.assertEqual(set(directives['script-src'].split()),expected)
+        for field in ('default-src','connect-src','script-src-attr','object-src','base-uri','form-action'):
+            self.assertEqual(directives[field],"'none'")
+    def test_build_in_ascii_locale(self):
+        root=Path(__file__).parent
+        with tempfile.TemporaryDirectory() as d:
+            dest=Path(d)
+            for name in ('build.py','app.html','style.css','core.js','ui.js'):
+                shutil.copyfile(root/name,dest/name)
+            env=dict(os.environ,LC_ALL='C',LANG='C',PYTHONUTF8='0',PYTHONCOERCECLOCALE='0')
+            subprocess.run([sys.executable,str(dest/'build.py')],env=env,check=True)
+            self.assertEqual((dest/'index.html').read_bytes(),(root/'index.html').read_bytes())
+if __name__=='__main__':unittest.main()
