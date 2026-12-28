@@ -25,7 +25,7 @@ try:
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('dialog',lambda d:d.accept())
         page.goto(url)
-        page.get_by_role('button',name='Private workspace',exact=True).click()
+        page.get_by_role('button',name='CV & Job Comparison',exact=True).click()
         before=page.evaluate("JSON.stringify({local:localStorage,session:sessionStorage,cookies:document.cookie})")
         requests.clear()
         builder=page.locator('#cv-builder');review=page.locator('#job-review')

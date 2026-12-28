@@ -65,7 +65,9 @@ try:
         # miss writes into pre-existing databases/caches. Fail closed in Chromium.
         assert before['dbs']==[] and before['caches']==[]
         requests.clear()
-        page.get_by_role('button',name='Private workspace').click()
+        page.get_by_role('button',name='CV & Job Comparison').click()
+        page.locator('#draft-notes summary').click()
+        page.locator('#draft-job summary').click()
         page.get_by_role('heading',name='Prototype — fictional text only').wait_for()
         page.set_viewport_size({'width':390,'height':844})
         pfield=page.get_by_label('Fictional profile notes')
@@ -121,13 +123,15 @@ try:
         assert 'CANARY' not in legacy_contents
         assert storage_snapshot()==before
 
-        page.get_by_role('button',name='Private workspace').click()
+        page.get_by_role('button',name='CV & Job Comparison').click()
+        page.locator('#draft-notes summary').click()
+        page.locator('#draft-job summary').click()
         assert pfield.input_value()=='' and jfield.input_value()==''
         pfield.fill(profile)
         # Another same-origin tab must have no access via the app's private workspace.
         other=ctx.new_page()
         other.goto(url)
-        other.get_by_role('button',name='Private workspace').click()
+        other.get_by_role('button',name='CV & Job Comparison').click()
         assert other.get_by_label('Fictional profile notes').input_value()==''
         other.close()
         assert pfield.input_value()==profile
@@ -142,10 +146,12 @@ try:
         decisions.append(False);page.get_by_role('button',name='Explore an example').click()
         assert pfield.input_value()==profile
         page.get_by_role('button',name='Explore an example').click()
-        page.get_by_role('button',name='Private workspace').click()
+        page.get_by_role('button',name='CV & Job Comparison').click()
         assert page.locator('#private-profile').count()==0
         page.get_by_role('button',name='Exit example').click()
-        page.get_by_role('button',name='Private workspace').click()
+        page.get_by_role('button',name='CV & Job Comparison').click()
+        page.locator('#draft-notes summary').click()
+        page.locator('#draft-job summary').click()
         assert pfield.input_value()==''
 
         # Direct lifecycle events exercise both handlers even when Playwright
@@ -160,12 +166,14 @@ try:
         # Reload and history navigation clear the private form state.
         pfield.fill(profile);jfield.fill(job)
         page.reload()
-        page.get_by_role('button',name='Private workspace').click()
+        page.get_by_role('button',name='CV & Job Comparison').click()
+        page.locator('#draft-notes summary').click()
+        page.locator('#draft-job summary').click()
         assert pfield.input_value()=='' and jfield.input_value()==''
         pfield.fill(profile)
         page.goto(url+'?return=1')
         page.go_back()
-        page.get_by_role('button',name='Private workspace').click()
+        page.get_by_role('button',name='CV & Job Comparison').click()
         assert pfield.input_value()=='' and jfield.input_value()==''
         # Only the initial and deliberately requested local documents may have been requested.
         assert all(x in (url,url+'?return=1') for x in requests),requests
@@ -176,7 +184,7 @@ try:
         framed=ctx.new_page()
         framed.set_content('<iframe title="Embedded test" src="'+url+'"></iframe>')
         frame=framed.frame_locator('iframe')
-        frame.get_by_role('button',name='Private workspace').click()
+        frame.get_by_role('button',name='CV & Job Comparison').click()
         frame.get_by_text('The private workspace does not accept input inside an embedded frame.').wait_for()
         assert frame.locator('#private-profile').count()==0
         assert not errors,errors

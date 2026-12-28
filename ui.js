@@ -36,10 +36,38 @@ const recs=()=>sample?demoRecords:data.records;
 const money=(c,currency)=>new Intl.NumberFormat(undefined,{style:'currency',currency,currencyDisplay:'code',minimumFractionDigits:2,maximumFractionDigits:2}).format(c/100);
 function heading(title,description,action=''){return '<div class="heading"><div><h1>'+title+'</h1><p>'+description+'</p></div>'+action+'</div>';}
 const button=(text,action,cls='')=>'<button type="button" data-action="'+action+'" class="'+cls+'">'+text+'</button>';
-function dashboard(){const m=W.metrics(recs(),today());return heading('Find better work','Evaluate opportunities before you commit time or money.',button('Add opportunity','add'))+
-  '<div class="metrics">'+[['Tracked opportunities',m.total],['Active',m.active],['Interviews / offers',m.interviews],['Follow-ups due',m.due]].map(([label,n])=>'<div class="card metric"><span>'+label+'</span><strong>'+n+'</strong></div>').join('')+'</div>'+
-  '<section class="hero"><h2>Make every application count.</h2><p>Check an opportunity for warning signs, estimate what a freelance project really pays, and keep your next steps in one place.</p><div class="actions">'+button('Evaluate a project','go-evaluate')+button('Check an opportunity','go-check','secondary')+'</div></section>'+
-  '<div class="grid"><section class="card tool-card"><h2>Application tracker</h2><p>Bring job applications and freelance proposals into one private workspace, from discovery to offer.</p>'+button('View opportunities','go-tracker','secondary')+'</section><section class="card tool-card"><h2>Protect your time and information</h2><p>Use the checklist to identify warning signs. Verify the employer or client independently before paying, sharing documents or committing.</p>'+button('Open checklist','go-check','secondary')+'</section></div>';
+// Fixed artwork and copy only; no applicant data enters dashboard markup.
+function taskArt(i){
+  const accent=[
+    '<circle cx="83" cy="60" r="17"/><path d="M75 60h16m-8-8v16"/>',
+    '<path d="M62 72l4-14 27-32 10 9-28 32z M67 57l9 8m12-32 9 8"/>',
+    '<circle cx="78" cy="49" r="16"/><path d="M90 61l14 14M71 49l5 5 9-10"/>'
+  ];
+  return '<svg aria-hidden="true" viewBox="0 0 126 90" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'+
+    '<circle cx="61" cy="45" r="40" fill="currentColor" opacity=".09"/><path d="M15 33h10m-5-5v10M91 14h8m-4-4v8"/>'+
+    '<g transform="rotate(-8 58 44)"><rect x="35" y="13" width="49" height="64" rx="5" fill="white"/><circle cx="50" cy="29" r="6"/><path d="M62 27h13m-13 6h9M45 46h29m-29 8h23m-23 8h13"/></g>'+
+    '<g fill="var(--tint)">'+accent[i]+'</g></svg>';
+}
+function dashboard(){
+  const m=W.metrics(recs(),today());
+  const primary=[
+    ['fresh','Create a CV','Start with simple questions, even if you’ve never had a job.'],
+    ['existing','Improve an existing CV','Paste notes, correct details and choose what to include.'],
+    ['compare','Compare my CV with a job','Review requirements and see where your experience fits.']
+  ];
+  const tools=[
+    ['learning','Develop my skills','Explore free learning options'],
+    ['check','Check a work opportunity','Look for warning signs'],
+    ['tracker','Track applications','Organize applications and follow-ups'],
+    ['evaluate','Calculate freelance earnings','Estimate take-home pay per hour']
+  ];
+  return heading('Find better work','Choose where to start. Use fictional details only in this prototype.')+
+    '<section class="career" aria-label="CV and job tasks">'+primary.map(([id,title,copy],i)=>
+      '<button class="task" data-action="begin-'+id+'" aria-labelledby="task-'+id+'" aria-describedby="hint-'+id+'">'+taskArt(i)+'<strong id="task-'+id+'">'+title+'</strong><span id="hint-'+id+'">'+copy+'</span><b aria-hidden="true">Get started →</b></button>').join('')+'</section>'+
+    '<h2 class="tool-title">More career tools</h2><div class="career-tools">'+tools.map(([id,title,copy])=>
+      '<button class="task" data-action="go-'+id+'" aria-labelledby="task-'+id+'" aria-describedby="hint-'+id+'">'+$('.nav[data-view="'+id+'"] svg').outerHTML+'<span><strong id="task-'+id+'">'+title+'</strong><span id="hint-'+id+'">'+copy+'</span></span><b aria-hidden="true">→</b></button>').join('')+'</div>'+
+    '<div class="record-tools"><h2>Your applications</h2>'+button('Add opportunity','add','secondary')+'</div>'+
+    (m.total?'<div class="metrics">'+[['Tracked opportunities',m.total],['Active',m.active],['Interviews / offers',m.interviews],['Follow-ups due',m.due]].map(([label,n])=>'<div class="card metric"><span>'+label+'</span><strong>'+n+'</strong></div>').join('')+'</div>':'');
 }
 function field(label,name,value,step='0.01',max='100000000'){return '<label>'+label+'<input name="'+name+'" type="number" value="'+value+'" min="0" max="'+max+'" step="'+step+'" required></label>';}
 function evaluator(){return heading('Freelance calculator','Estimate project earnings after fees, expenses and unpaid work.')+'<div class="grid"><form class="card" id="calculator"><h2>Project details</h2><div class="formgrid"><label class="wide">Currency<select name="currency">'+W.currencies.map(c=>'<option>'+c+'</option>').join('')+'</select></label>'+field('Gross project pay','gross',250)+field('Platform fee (%)','fee',10,'0.01',100)+field('Direct expenses','expenses',15)+field('Delivery hours','delivery',10,'0.01',10000)+field('Research, bidding & admin hours','admin',2,'0.01',10000)+field('Target hourly earnings','target',20)+'</div><p class="help" style="margin-top:16px">Use the actual expected platform fee. Taxes, exchange rates, refunds and unplanned work are not estimated.</p><p id="calc-error" role="alert" class="error"></p><button type="submit">Calculate earnings</button></form><section class="result" id="estimate" aria-live="polite"></section></div>';}
@@ -72,12 +100,12 @@ function learningResults(){const f=Object.fromEntries(new FormData($('#learning-
   target.innerHTML='<h2>Suggested resources</h2>'+(r.courses.length?'<div class="grid">'+r.courses.map(course).join('')+'</div>':'<div class="card"><p>No matching confirmed free courses in this starter catalog. Change your preferences or check back after the catalog expands.</p></div>')+(r.regional.length?'<h2 style="margin-top:18px">Public resources for your country</h2><div class="grid">'+r.regional.map(region).join('')+'</div>':'')+'<p class="help" style="margin-top:12px">Opening a provider link takes you to their website and privacy policy. No personal preferences are attached to the link.</p>';
 }
 function privatePage(){
-  if(window.top!==window.self)return heading('Private workspace','Open the standalone app directly before using this workspace.')+'<section class="card"><p>The private workspace does not accept input inside an embedded frame.</p></section>';
-  if(sample)return heading('Private workspace','Exit example mode to use the synthetic-only private workspace test.')+'<section class="card"><p>Example mode does not accept or export private draft text.</p></section>';
-  return heading('Private workspace','Your draft remains in this tab while you work.')+'<section class="card cv-builder" id="cv-builder"></section>'+
+  if(window.top!==window.self)return heading('CV &amp; Job Comparison','Open the standalone app directly before using this workspace.')+'<section class="card"><p>The private workspace does not accept input inside an embedded frame.</p></section>';
+  if(sample)return heading('CV &amp; Job Comparison','Exit example mode to use the synthetic-only private workspace test.')+'<section class="card"><p>Example mode does not accept or export private draft text.</p></section>';
+  return heading('CV &amp; Job Comparison','Fictional details only. Work stays in this tab and clears when you leave or reload.')+'<section class="card cv-builder" id="cv-builder"></section>'+
   '<section class="card"><h2>Prototype — fictional text only</h2><p>Use made-up profile notes and job text to test this workspace. Do not paste a real CV or personal information yet. Nothing is saved by the workspace; leaving the workspace, clearing it or reloading loses the draft. No account or AI service is used.</p>'+
-  '<div class="formgrid"><label class="wide" for="private-profile">Fictional profile notes</label><textarea class="wide" id="private-profile" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea>'+
-  '<label class="wide" for="private-job">Fictional job description</label><textarea class="wide" id="private-job" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea></div>'+
+  '<details id="draft-notes"><summary>Optional profile notes</summary><label for="private-profile">Fictional profile notes</label><textarea class="wide" id="private-profile" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea>'+
+  '</details><details id="draft-job"><summary>Compare with a job</summary><label for="private-job">Fictional job description</label><textarea class="wide" id="private-job" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea></details>'+
   '<p id="private-limits" class="help">Up to '+W.privateTextLimit+' characters per field. No sensitive identity information, credentials, financial or medical information. Browser or device features and extensions may retain or access text; use a trusted device.</p>'+
   '<p id="private-status" role="status" aria-live="polite">No draft text yet.</p><p id="private-error" role="alert" class="error"></p><div class="actions"><button type="button" data-action="export-private" id="private-export" disabled>Download local draft</button><button type="button" data-action="clear-private" class="secondary">Clear private workspace</button></div>'+
   '<p class="help">Downloaded text is unencrypted and may be copied or synced by your device. Clearing this workspace will not delete downloaded files. The CV builder uses only the facts you confirm.</p></section><section class="card cv-builder" id="job-review"></section>';
@@ -206,10 +234,19 @@ async function restore(e){
   }catch(err){announce(err.message);}finally{mutating=false;e.target.value='';}
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||mutating)return;try{if(b.dataset.view){go(b.dataset.view);return;}if(b.id==='sample'){if(!leavePrivate())return;sample=true;filters={query:'',stage:'all',type:'all'};go('dashboard');return;}const a=b.dataset.action;if(!a)return;
+  if(a.startsWith('begin-')){
+    go('private');
+    if(!$('#cv-builder'))return;
+    if(a==='begin-compare'){
+      $('#draft-job').open=true;
+      $('#private-job').focus();
+    }else cvAction('cv-start:'+a.slice(6));
+    return;
+  }
   if(a.startsWith('go-'))go(a.slice(3));else if(a==='exit-sample'){sample=false;filters={query:'',stage:'all',type:'all'};go('dashboard');}
   else if(a==='toggle-tracker-saving'){if(trackerWriteEnabled){trackerWriteEnabled=false;render();$('[data-action="toggle-tracker-saving"]')?.focus();announce('Tracker saving disabled for this tab. Existing records were not deleted.');}else if(requestTrackerSaving()){render();$('[data-action="toggle-tracker-saving"]')?.focus();announce('Tracker saving enabled for this tab until reload.');}}
   else if(a==='add')openEditor(null);else if(a.startsWith('edit:'))openEditor(a.slice(5));else if(a.startsWith('delete:')){if(!requestTrackerSaving())return;if(confirm('Delete this opportunity?')){mutating=true;try{await persist({version:1,records:data.records.filter(r=>r.id!==a.slice(7))});render();announce('Opportunity deleted.');}finally{mutating=false;}}}
-  else if(a==='clear-private'){if(view==='private'&&(!privateHasInput()||confirm('Clear this unsaved private draft?'))){clearPrivate();$('#private-profile')?.focus();}}
+  else if(a==='clear-private'){if(view==='private'&&(!privateHasInput()||confirm('Clear this unsaved private draft?'))){clearPrivate();if($('#draft-notes').open)$('#private-profile').focus();else $('#cv-builder button')?.focus();}}
   else if(a==='clear-tracker'){
     if(view!=='data'||sample)throw Error('Open Data & privacy to clear tracker records.');
     if(storageState!=='ready')throw Error('Tracker records are unavailable; no records were changed.');

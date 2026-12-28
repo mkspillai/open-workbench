@@ -60,15 +60,17 @@ function cvReview(){
   return (optional.length?'<p class="help">'+esc(optional.join(' '))+'</p>':'')+'<p class="help">Suggested layout: '+esc(cvLayouts[recommendation])+'. All three use the same facts with different section order. Follow the employer’s requested format. No layout guarantees a hiring or screening result.</p>'+
     '<label for="cv-layout">CV layout<select id="cv-layout">'+Object.entries(cvLayouts).map(([v,l])=>cvOption(v,l,cvVariant)).join('')+'</select></label>'+
     '<section class="cv-preview" aria-label="CV preview">'+cvDoc(plan)+'</section>'+
+    (cvGuide?'<div class="actions">'+button('Edit personal details','cv-guide-header','secondary')+button('Edit CV entries','cv-guide-hub','secondary')+'</div>':'')+
     '<section aria-label="Local text check"><h3>Local text check</h3><p>Sections detected in the generated plain text: '+esc(check.detected.join(', ')||'none')+'. '+(check.inOrder?'These section headings appear in the selected order.':'Some headings are missing, repeated or out of order; inspect the text before exporting.')+'</p><p class="help">This checks the local plain text only. It does not inspect the saved PDF or predict how an employer’s software will read it.</p></section>'+
     '<p class="help">This preview is generated from your confirmed text. After saving a PDF, open it in a trusted local viewer and check every page for blank or clipped content. Select and copy its text into a local text editor; compare the order, characters and details with this preview. PDF accessibility tags may be missing; check with a screen reader or use the text download if you need an accessible alternative. Clipboard or device features may retain copies. We do not inspect your individual saved PDF or predict an ATS result; follow employer format instructions.</p>'+
     cvConfirm('preview','I checked the preview and approve the content for export.',cvReviewed)+
+    '<p class="help">After approval, continue to the job description below. No download is required to compare.</p>'+
     '<div class="actions"><button type="button" data-action="cv-download" id="cv-download"'+(cvReviewed?'':' disabled')+'>Download CV text</button><button type="button" data-action="cv-print" id="cv-print-button"'+(cvReviewed?'':' disabled')+'>Print / Save as PDF</button></div>'+
     '<p class="help">Files are unencrypted once saved; check that your file was saved before clearing the workspace. Your browser or printer may retain or sync copies. Choose Save as PDF and turn off browser headers and footers if available. No charge from Open Workbench.</p>';
 }
 function cvRender(){
   const root=$('#cv-builder');if(!root)return;
-  if(!cvMode){root.innerHTML='<h2>Build a CV</h2><p>Start with what you know. Use only fictional details while testing. You do not need AI prompts, an existing CV or a paid account.</p><p class="help">Your answers stay in this tab and are lost when you leave, clear or reload. Downloaded files may remain on your device.</p><div class="actions">'+button('Start from scratch','cv-start:fresh')+button('Use existing CV notes','cv-start:existing','secondary')+'</div>';return;}
+  if(!cvMode){root.innerHTML='<h2>Build a CV</h2><p>First, build or review your CV. Approve the preview to compare it with a job. Use only fictional details while testing. You do not need AI prompts, an existing CV or a paid account.</p><p class="help">Your answers stay in this tab and are lost when you leave, clear or reload. Downloaded files may remain on your device.</p><div class="actions">'+button('Start from scratch','cv-start:fresh')+button('Use existing CV notes','cv-start:existing','secondary')+'</div>';return;}
   if(cvGuide){cvGuideRender();return;}
   let body='';
   if(cvStep===0){
@@ -110,7 +112,7 @@ function cvSync(changed){
   if(changed?.matches('[data-cv-confirm]')){
     const id=changed.dataset.cvConfirm;
     if(id==='header')cvDraft.confirmed=changed.checked;
-    else if(id==='preview'){cvReviewed=changed.checked;$('#cv-download').disabled=!cvReviewed;$('#cv-print-button').disabled=!cvReviewed;}
+    else if(id==='preview'){cvReviewed=changed.checked;if(cvReviewed)$('#draft-job').open=true;$('#cv-download').disabled=!cvReviewed;$('#cv-print-button').disabled=!cvReviewed;}
     else{const found=cvFind(id);if(found)found.row.confirmed=changed.checked;}
   }
   if(changed?.id==='cv-layout'){

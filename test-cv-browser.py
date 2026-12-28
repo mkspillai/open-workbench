@@ -89,7 +89,7 @@ try:
             else:dialog.dismiss()
         page.on('dialog',decide)
         page.goto(url)
-        page.get_by_role('button',name='Private workspace',exact=True).click()
+        page.get_by_role('button',name='CV & Job Comparison',exact=True).click()
         builder=page.locator('#cv-builder')
         def click(name):builder.get_by_role('button',name=name,exact=True).click()
         def set_fields(mapping):
@@ -165,7 +165,7 @@ try:
         decisions.append(False);page.get_by_role('button',name='Application tracker',exact=True).click()
         assert page.get_by_label('Name (optional)',exact=True).input_value()=='CV-CANARY-Leave'
         page.get_by_role('button',name='Application tracker',exact=True).click()
-        page.get_by_role('button',name='Private workspace',exact=True).click()
+        page.get_by_role('button',name='CV & Job Comparison',exact=True).click()
         assert builder.get_by_role('button',name='Start from scratch',exact=True).is_visible()
         # All 30 fixtures through actual builder input/approval. Verify 3 layouts each.
         buttons={'experience':'Add work or volunteer role','projects':'Add project','education':'Add education or training','skills':'Add skill'}

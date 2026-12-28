@@ -49,7 +49,7 @@ try:
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('dialog', lambda dialog: dialog.accept())
         page.goto(url)
-        page.get_by_role('button', name='Private workspace', exact=True).click()
+        page.get_by_role('button', name='CV & Job Comparison', exact=True).click()
         builder = page.locator('#cv-builder')
         review = page.locator('#job-review')
         def click(name): builder.get_by_role('button', name=name, exact=True).click()

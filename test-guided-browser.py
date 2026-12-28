@@ -39,7 +39,7 @@ class GuidedCV(unittest.TestCase):
         self.page.on('pageerror',lambda e:self.errors.append(str(e)))
         self.page.goto(self.url)
         self.storage=self.snapshot()
-        self.page.get_by_role('button',name='Private workspace',exact=True).click()
+        self.page.get_by_role('button',name='CV & Job Comparison',exact=True).click()
         self.cv=self.page.locator('#cv-builder');self.job=self.page.locator('#job-review')
 
     def tearDown(self):
@@ -86,6 +86,58 @@ class GuidedCV(unittest.TestCase):
         row.get_by_label('Your assessment').select_option(status)
         self.job.get_by_role('button',name='Show action report').click()
         return row
+
+    def test_dashboard_tasks_and_reflow(self):
+        page=self.page
+        for width in (320,390,768,1440):
+            page.set_viewport_size({'width':width,'height':844})
+            page.get_by_role('button',name='Overview',exact=True).click()
+            self.assertEqual(page.locator('.metrics').count(),0)
+            self.assertEqual(page.locator('.task').count(),7)
+            self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            page.get_by_role('button',name='Create a CV',exact=True).click()
+            self.assertTrue(self.cv.locator('#cv-step-title:focus').is_visible())
+            self.assertTrue(page.locator('#private-profile').is_hidden())
+            self.assertTrue(page.locator('#private-job').is_hidden())
+            self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        for title,target in [('Develop my skills','learning'),('Track applications','tracker'),
+                             ('Check a work opportunity','check'),('Calculate freelance earnings','evaluate')]:
+            page.get_by_role('button',name='Overview',exact=True).click()
+            page.get_by_role('button',name=title,exact=True).click()
+            self.assertEqual(page.locator('nav [aria-current=page]').get_attribute('data-view'),target)
+        page.get_by_role('button',name='Overview',exact=True).click()
+        page.get_by_role('button',name='Improve an existing CV',exact=True).click()
+        self.assertTrue(page.get_by_label('Fictional CV text or career notes').is_visible())
+
+    def test_job_first_edit_and_reapprove(self):
+        page=self.page
+        page.get_by_role('button',name='Overview',exact=True).click()
+        page.get_by_role('button',name='Compare my CV with a job',exact=True).click()
+        job=page.locator('#private-job')
+        self.assertTrue(page.locator('#private-job:focus').is_visible())
+        job.fill('Required: Scheduling')
+        page.locator('#draft-job summary').click()
+        self.assertTrue(job.is_hidden())
+        self.start(name='Fictional Candidate')
+        self.click('Add a skill')
+        page.get_by_label('What can you do that you could explain to someone?').fill('Scheduling')
+        self.next();self.click('Confirm entry');self.preview()
+        self.assertTrue(job.is_visible())
+        self.assertEqual(job.input_value(),'Required: Scheduling')
+        self.click('Edit personal details')
+        self.assertEqual(self.cv.locator('progress').get_attribute('value'),'1')
+        self.next();self.click('Skip for now')
+        name=self.page.get_by_label('What name would you like on the CV? (optional)')
+        self.assertEqual(name.input_value(),'Fictional Candidate')
+        name.fill('Fictional Revision')
+        self.click('Back');self.next()
+        self.assertEqual(name.input_value(),'Fictional Revision')
+        for _ in range(3):self.next()
+        self.click('Confirm these details');self.click('Review my CV')
+        self.assertIn('Fictional Revision',self.cv.locator('.cv-preview').inner_text())
+        self.assertTrue(self.cv.locator('#cv-download').is_disabled())
+        self.click('Edit CV entries')
+        self.assertIn('Scheduling',self.cv.inner_text())
 
     def test_first_job_project_flows_to_confirmed_evidence(self):
         self.assertTrue(self.page.evaluate("Boolean(document.querySelector('#cv-builder').compareDocumentPosition(document.querySelector('#private-profile')) & Node.DOCUMENT_POSITION_FOLLOWING)"))
@@ -171,7 +223,7 @@ class GuidedCV(unittest.TestCase):
 
     def test_changed_source_cannot_silently_transfer_old_line(self):
         self.click('Use existing CV notes');self.page.get_by_label('Fictional CV text or career notes').fill('Original fictional line')
-        self.click('Review pasted lines');self.page.get_by_label('Fictional profile notes').fill('Changed fictional line')
+        self.click('Review pasted lines');self.page.locator('#draft-notes summary').click();self.page.get_by_label('Fictional profile notes').fill('Changed fictional line')
         self.click('Choose how to use this line')
         self.assertIn('pasted text changed',self.cv.locator('#cv-feedback').inner_text())
         self.click('Edit pasted text');self.assertIn('Changed fictional line',self.page.get_by_label('Fictional CV text or career notes').input_value())
@@ -250,9 +302,11 @@ class GuidedCV(unittest.TestCase):
         self.assertGreaterEqual(box['height'],24)
         label.click(position={'x':5,'y':23});self.assertTrue(checkbox.is_checked())
         self.page.keyboard.press('Tab')
+        self.page.locator('#draft-notes summary').press('Enter')
+        self.assertTrue(self.page.locator('#private-profile').is_visible())
         field=self.page.get_by_label('Fictional profile notes');field.focus()
         self.assertEqual(field.evaluate('(el)=>getComputedStyle(el).outlineColor'),'rgb(17, 99, 71)')
-        nav=self.page.get_by_role('button',name='Private workspace',exact=True);nav.focus()
+        nav=self.page.get_by_role('button',name='CV & Job Comparison',exact=True);nav.focus()
         self.assertEqual(nav.evaluate('(el)=>getComputedStyle(el).outlineColor'),'rgb(94, 185, 154)')
 
     def test_keyboard_completion_focus_and_zoom(self):

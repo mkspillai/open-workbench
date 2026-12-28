@@ -28,7 +28,8 @@ try:
             return page.evaluate("""async()=>({local:JSON.stringify(localStorage),session:JSON.stringify(sessionStorage),cookies:document.cookie,
                 dbs:typeof indexedDB.databases==='function'?await indexedDB.databases():null,caches:typeof caches!=='undefined'?await caches.keys():null})""")
         before=storage()
-        page.get_by_role('button',name='Private workspace',exact=True).click()
+        page.get_by_role('button',name='CV & Job Comparison',exact=True).click()
+        page.locator('#draft-notes summary').click()
         page.get_by_label('Fictional profile notes').fill('S4-CROSS-PROFILE')
         cv=page.locator('#cv-builder');job=page.locator('#job-review')
         def click(name):cv.get_by_role('button',name=name,exact=True).click()
@@ -58,15 +59,15 @@ try:
             with page.expect_download() as dl:click('Download CV text')
             assert 'S4-CROSS-SKILL' in Path(dl.value.path()).read_text(encoding='utf-8');dl.value.delete()
             ctx.set_offline(False)
-        other=ctx.new_page();other.goto(url);other.get_by_role('button',name='Private workspace',exact=True).click()
+        other=ctx.new_page();other.goto(url);other.get_by_role('button',name='CV & Job Comparison',exact=True).click()
         assert other.get_by_label('Fictional profile notes').input_value()=='';other.close()
         framed=ctx.new_page();framed.set_content('<iframe title="Synthetic frame" src="'+url+'"></iframe>')
-        frame=framed.frame_locator('iframe');frame.get_by_role('button',name='Private workspace',exact=True).click()
+        frame=framed.frame_locator('iframe');frame.get_by_role('button',name='CV & Job Comparison',exact=True).click()
         assert frame.locator('#private-profile').count()==0;framed.close()
         page.evaluate("window.dispatchEvent(new Event('pagehide'))")
         assert page.get_by_label('Fictional profile notes').input_value()=='' and field.input_value()==''
         assert page.evaluate('jobReviewState===null && cvMode==="" && !privateSession.hasText()')
-        page.goto(url+'?history=1');page.go_back();page.get_by_role('button',name='Private workspace',exact=True).click()
+        page.goto(url+'?history=1');page.go_back();page.get_by_role('button',name='CV & Job Comparison',exact=True).click()
         assert page.get_by_label('Fictional profile notes').input_value()==''
         assert storage()==before and not unexpected and not errors,(unexpected,errors)
         locks=page.evaluate("typeof navigator.locks !== 'undefined'")

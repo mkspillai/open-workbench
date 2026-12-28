@@ -8,3 +8,63 @@
 .cv-writing-help{padding:12px;border:1px solid var(--line);border-radius:8px;margin-top:10px}.cv-writing-help summary{color:var(--green);font-weight:650;cursor:pointer}.cv-writing-help label{margin:8px 0}.cv-writing-help .help{margin:8px 0}
 
 .cv-field{display:grid;gap:6px;min-width:0}.cv-writing-help .cv-field{margin:10px 0}.cv-writing-help .cv-field label{margin:0}
+
+/* Career dashboard and the on-screen interview. Print uses the original document. */
+@media screen{
+  .nav{display:flex;align-items:center;gap:10px;min-height:44px}
+  .nav svg,.career-tools svg{flex:none}
+  .nav:hover{background:#244a3a}
+  .career,.career-tools{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .career-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .task{min-width:0;display:flex;align-items:start;flex-direction:column;gap:10px;text-align:left;
+    border:1px solid #cfddd5;border-radius:16px;background:white;color:var(--ink);padding:22px;
+    box-shadow:0 3px 6px #143e2710;overflow-wrap:anywhere;--accent:#126345;--tint:#cef2dc}
+  .task:nth-child(2){--accent:#864316;--tint:#ffe1b8}
+  .task:nth-child(3){--accent:#304f8d;--tint:#dbe7ff}
+  .task:nth-child(4){--accent:#674389;--tint:#f1e7fd}
+  .task:hover{border-color:var(--accent);filter:none;box-shadow:0 5px 16px #143e2719}
+  .task svg{color:var(--accent)}
+  .career svg{width:100%;height:112px;padding:6px;background:color-mix(in srgb,var(--tint) 52%,white);border-radius:10px;margin-bottom:8px}
+  .task strong{display:block;font-size:1.23rem;line-height:1.25;letter-spacing:-.025em}
+  .task span{font-weight:400;font-size:.96rem;color:var(--muted)}
+  .task b{color:var(--green);font-size:.93rem;margin-top:auto;padding-top:8px}
+  .career-tools .task{flex-direction:row;align-items:center;gap:15px;padding:17px 20px}
+  .career-tools svg{width:44px;height:44px;padding:10px;border-radius:12px;background:var(--tint)}
+  .career-tools strong{color:var(--ink);font-size:1.04rem;margin-bottom:3px}
+  .career-tools b{margin:auto 0 auto auto;padding:0;font-size:1.3rem}
+  .tool-title,.record-tools{margin:32px 0 14px}
+  .record-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .record-tools h2{margin:0}
+  #screen:has(.career) h1{font-size:clamp(2rem,3vw,2.7rem);letter-spacing:-.04em}
+  #cv-builder{padding:clamp(16px,3vw,36px)}
+  #cv-builder:has(.guide-progress) :is(input:not([type=checkbox]),textarea,select){max-width:44rem}
+  .guide-progress{color:var(--green);font-weight:650;margin-bottom:18px}
+  .guide-progress progress{display:block;accent-color:var(--green);height:12px;width:100%;margin-top:6px}
+  #draft-job,#draft-notes{padding:10px 0;border-top:1px solid var(--line)}
+  #screen summary{cursor:pointer;font-weight:650;color:var(--green);padding:10px 0}
+  #screen:has(#draft-job:not([open])) #job-review{display:none}
+  .cv-preview{background:white;margin:24px auto;padding:clamp(16px,5vw,64px);max-width:48rem;
+    box-shadow:0 6px 24px #10291c15;border-radius:2px;color:#1d3034}
+  .cv-preview header{border-bottom:2px solid var(--green);padding-bottom:16px}
+  .cv-preview header h1{font: bold 2rem/1.2 Georgia,serif;letter-spacing:0}
+  .cv-preview section h2{color:var(--green);letter-spacing:.08em;text-transform:uppercase;font-size:.92rem;margin:24px 0 10px}
+  .cv-preview .cv-document-record{margin:0 0 16px}
+  #job-review fieldset{border-left:4px solid var(--green)}
+  #job-review legend{font-weight:700}
+  #job-report:not(:empty),#job-plan:not(:empty){padding:16px;background:#f0f7f2;border-radius:10px}
+}
+@media screen and (max-width:900px){
+  .nav{font-size:.84rem;padding:8px;gap:6px}
+  .career .task{padding:14px}
+}
+@media screen and (max-width:720px){
+  .career,.career-tools{grid-template-columns:minmax(0,1fr);gap:10px}
+  .career .task{display:grid;grid-template-columns:24% 1fr;gap:6px 12px}
+  .career svg{grid-row:1/4;height:100%;max-height:110px;margin:0;padding:0}
+  .career .task b{padding:0}
+  .task strong{font-size:1.1rem}
+  .career-tools .task{padding:14px}
+  .sidebar nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nav{overflow-wrap:anywhere}
+  .sidebar .sidefoot{display:none}
+}

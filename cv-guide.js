@@ -120,7 +120,10 @@ function cvGuideRender(){
   }else if(g.stage==='preview'){
     title='Review and export';body=cvReview()+'<div class="actions">'+button('Back to your entries','cv-guide-hub','secondary')+'</div>';
   }
-  root.innerHTML='<h2 id="cv-step-title" tabindex="-1">'+esc(title)+'</h2>'+body+'<p id="cv-feedback" role="alert" class="error"></p>';
+  const phase=g.stage.startsWith('paste')?'Review notes':g.stage.startsWith('header')?'Your details':g.stage==='preview'?'Preview':'Your entries';
+  const steps=cvMode==='existing'?['Review notes','Your details','Your entries','Preview']:['Your details','Your entries','Preview'];
+  const current=steps.indexOf(phase)+1;
+  root.innerHTML='<div class="guide-progress">Step '+current+' of '+steps.length+' · '+phase+'<progress aria-label="CV steps" value="'+current+'" max="'+steps.length+'"></progress></div><h2 id="cv-step-title" tabindex="-1">'+esc(title)+'</h2>'+body+'<p id="cv-feedback" role="alert" class="error"></p>';
 }
 function cvGuideRefresh(){cvRender();$('#cv-step-title')?.focus();}
 function cvGuideAction(verb,arg){
@@ -132,7 +135,7 @@ function cvGuideAction(verb,arg){
       cvGuide=null;cvStep=0;cvRender();$('#cv-step-title')?.focus();return;
     }
     if(verb==='cv-guide-paste'){g.stage='paste';}
-    else if(verb==='cv-guide-header'){g.stage='header';g.index=0;}
+    else if(verb==='cv-guide-header'){cvReviewed=false;g.stage='header';g.index=0;}
     else if(verb==='cv-guide-edit-header'){g.stage='header';g.index=0;}
     else if(verb==='cv-guide-hub'){g.stage='hub';cvReviewed=false;}
     else if(verb==='cv-guide-load'){

@@ -31,7 +31,7 @@ class JobReviewAudit(unittest.TestCase):
         self.page.on('dialog',self.reject_dialog)
         self.page.clock.install(time='2026-12-28T12:00:00Z')
         self.page.goto(self.url)
-        self.page.get_by_role('button',name='Private workspace',exact=True).click()
+        self.page.get_by_role('button',name='CV & Job Comparison',exact=True).click()
         self.builder=self.page.locator('#cv-builder');self.review=self.page.locator('#job-review')
         self.builder.get_by_role('button',name='Start from scratch',exact=True).click()
         self.builder.get_by_role('button',name='Use full editor',exact=True).click()
