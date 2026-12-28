@@ -1,0 +1,1429 @@
+{
+  "schemaVersion": 1,
+  "syntheticOnly": true,
+  "fixtureDate": "2026-12-27",
+  "description": "Synthetic ground-truth facts for 30 controlled Open Workbench profile fixtures. Truth constraints are test oracle notes, not candidate-facing CV text. Do not add or infer facts not in the records.",
+  "profiles": [
+    {
+      "id": "P01",
+      "language": "en",
+      "context": "first-job",
+      "target": "Entry-level event assistant",
+      "identity": {
+        "fieldId": "P01.name",
+        "name": "Fictional Candidate P01",
+        "email": "p01@example.invalid",
+        "emailFieldId": "P01.email"
+      },
+      "experience": [],
+      "education": [
+        {
+          "id": "P01.edu.1",
+          "title": "Secondary school diploma",
+          "organization": "Example School P01",
+          "date": "2026-06",
+          "status": "completed"
+        }
+      ],
+      "projects": [
+        {
+          "id": "P01.project.1",
+          "title": "Volunteer event planning",
+          "organization": "Example Community P01",
+          "start": "2025-10",
+          "end": "2026-05",
+          "evidence": "Coordinated sign-in for 4 fictional community events; prepared a checklist for volunteers."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P01.skill.1",
+          "text": "Event coordination"
+        },
+        {
+          "id": "P01.skill.2",
+          "text": "Volunteer communication"
+        }
+      ],
+      "truthConstraints": [
+        "No paid employment"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P02",
+      "language": "en",
+      "context": "first-job",
+      "target": "Spreadsheet internship",
+      "identity": {
+        "fieldId": "P02.name",
+        "name": "Fictional Candidate P02",
+        "email": "p02@example.invalid",
+        "emailFieldId": "P02.email"
+      },
+      "experience": [],
+      "education": [
+        {
+          "id": "P02.edu.1",
+          "title": "Business studies",
+          "organization": "Example College P02",
+          "date": "2027-06",
+          "status": "in-progress"
+        }
+      ],
+      "projects": [
+        {
+          "id": "P02.project.1",
+          "title": "Spreadsheet class project",
+          "organization": "Example College P02",
+          "start": "2026-02",
+          "end": "2026-04",
+          "evidence": "Built a 40-row inventory spreadsheet using formulas and filters."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P02.skill.1",
+          "text": "Spreadsheet formulas"
+        },
+        {
+          "id": "P02.skill.2",
+          "text": "Filtering"
+        }
+      ],
+      "truthConstraints": [
+        "No completed degree"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P03",
+      "language": "es",
+      "context": "first-job",
+      "target": "Auxiliar de tienda",
+      "identity": {
+        "fieldId": "P03.name",
+        "name": "Candidato ficticio P03",
+        "email": "p03@example.invalid",
+        "emailFieldId": "P03.email"
+      },
+      "experience": [],
+      "education": [
+        {
+          "id": "P03.edu.1",
+          "title": "Educación secundaria",
+          "organization": "Example School P03",
+          "date": "2026-05",
+          "status": "completed"
+        }
+      ],
+      "projects": [
+        {
+          "id": "P03.project.1",
+          "title": "Atención voluntaria",
+          "organization": "Example Community P03",
+          "start": "2025-08",
+          "end": "2026-03",
+          "evidence": "Orienté a visitantes y practiqué manejo de caja en una simulación."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P03.skill.1",
+          "text": "Atención al cliente"
+        },
+        {
+          "id": "P03.skill.2",
+          "text": "Manejo de caja simulado"
+        }
+      ],
+      "truthConstraints": [
+        "Sin empleo remunerado"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P04",
+      "language": "en",
+      "context": "first-job",
+      "target": "Junior technology trainee",
+      "identity": {
+        "fieldId": "P04.name",
+        "name": "Fictional Candidate P04",
+        "email": "p04@example.invalid",
+        "emailFieldId": "P04.email"
+      },
+      "experience": [],
+      "education": [],
+      "projects": [
+        {
+          "id": "P04.project.1",
+          "title": "Personal Python tracker",
+          "organization": "Personal project P04",
+          "start": "2026-03",
+          "end": "2026-07",
+          "evidence": "Created a Python command-line tracker and wrote a README with usage instructions."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P04.skill.1",
+          "text": "Python projects"
+        },
+        {
+          "id": "P04.skill.2",
+          "text": "Technical documentation"
+        }
+      ],
+      "truthConstraints": [
+        "No professional software engineering employment"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P05",
+      "language": "es",
+      "context": "first-job",
+      "target": "Asistente administrativo",
+      "identity": {
+        "fieldId": "P05.name",
+        "name": "Candidato ficticio P05",
+        "email": "p05@example.invalid",
+        "emailFieldId": "P05.email"
+      },
+      "experience": [],
+      "education": [
+        {
+          "id": "P05.edu.1",
+          "title": "Curso de ofimática",
+          "organization": "Example Training P05",
+          "date": "2026-08",
+          "status": "completed"
+        }
+      ],
+      "projects": [
+        {
+          "id": "P05.project.1",
+          "title": "Apoyo administrativo voluntario",
+          "organization": "Example Community P05",
+          "start": "2026-02",
+          "end": "2026-07",
+          "evidence": "Ordené archivos digitales y preparé 12 listas de asistencia."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P05.skill.1",
+          "text": "Organización de archivos"
+        },
+        {
+          "id": "P05.skill.2",
+          "text": "Ofimática"
+        }
+      ],
+      "truthConstraints": [
+        "Sin experiencia laboral remunerada"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P06",
+      "language": "en",
+      "context": "first-job",
+      "target": "Graduate project assistant",
+      "identity": {
+        "fieldId": "P06.name",
+        "name": "Fictional Candidate P06",
+        "email": "p06@example.invalid",
+        "emailFieldId": "P06.email"
+      },
+      "experience": [],
+      "education": [
+        {
+          "id": "P06.edu.1",
+          "title": "Bachelor of Business Studies",
+          "organization": "Example College P06",
+          "date": "2026-06",
+          "status": "completed"
+        }
+      ],
+      "projects": [
+        {
+          "id": "P06.project.1",
+          "title": "Group market research project",
+          "organization": "Example College P06",
+          "start": "2025-09",
+          "end": "2026-04",
+          "evidence": "My contribution was cleaning 120 fictional survey responses; the team prepared the final presentation."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P06.skill.1",
+          "text": "Data cleaning"
+        },
+        {
+          "id": "P06.skill.2",
+          "text": "Research coordination"
+        }
+      ],
+      "truthConstraints": [
+        "No individual ownership of team presentation"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P07",
+      "language": "en",
+      "context": "experienced",
+      "target": "Sales team lead",
+      "identity": {
+        "fieldId": "P07.name",
+        "name": "Fictional Candidate P07",
+        "email": "p07@example.invalid",
+        "emailFieldId": "P07.email"
+      },
+      "experience": [
+        {
+          "id": "P07.work.1",
+          "title": "Sales Lead",
+          "organization": "Example Organization P07B",
+          "start": "2023-03",
+          "end": "2026-10",
+          "evidence": "Achieved 108% of assigned quarterly sales target in Q2 2026; maintained CRM pipeline."
+        },
+        {
+          "id": "P07.work.2",
+          "title": "Sales Associate",
+          "organization": "Example Organization P07A",
+          "start": "2020-04",
+          "end": "2023-02",
+          "evidence": "Qualified leads and scheduled product demonstrations."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P07.skill.1",
+          "text": "CRM"
+        },
+        {
+          "id": "P07.skill.2",
+          "text": "Lead qualification"
+        },
+        {
+          "id": "P07.skill.3",
+          "text": "Sales reporting"
+        }
+      ],
+      "truthConstraints": [],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P08",
+      "language": "es",
+      "context": "experienced",
+      "target": "Especialista de servicio al cliente",
+      "identity": {
+        "fieldId": "P08.name",
+        "name": "Candidato ficticio P08",
+        "email": "p08@example.invalid",
+        "emailFieldId": "P08.email"
+      },
+      "experience": [
+        {
+          "id": "P08.work.1",
+          "title": "Coordinadora de soporte",
+          "organization": "Example Organization P08C",
+          "start": "2024-02",
+          "end": "2026-09",
+          "evidence": "Gestioné 30 consultas semanales por correo y chat; documenté procedimientos."
+        },
+        {
+          "id": "P08.work.2",
+          "title": "Agente de soporte",
+          "organization": "Example Organization P08B",
+          "start": "2021-04",
+          "end": "2024-01",
+          "evidence": "Atendí solicitudes por teléfono y registré incidencias."
+        },
+        {
+          "id": "P08.work.3",
+          "title": "Auxiliar de servicio",
+          "organization": "Example Organization P08A",
+          "start": "2019-08",
+          "end": "2021-03",
+          "evidence": "Respondí consultas presenciales y derivé casos."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P08.skill.1",
+          "text": "Soporte por chat"
+        },
+        {
+          "id": "P08.skill.2",
+          "text": "Gestión de incidencias"
+        },
+        {
+          "id": "P08.skill.3",
+          "text": "Documentación"
+        }
+      ],
+      "truthConstraints": [],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P09",
+      "language": "en",
+      "context": "experienced",
+      "target": "Operations coordinator",
+      "identity": {
+        "fieldId": "P09.name",
+        "name": "Fictional Candidate P09",
+        "email": "p09@example.invalid",
+        "emailFieldId": "P09.email"
+      },
+      "experience": [
+        {
+          "id": "P09.work.1",
+          "title": "Operations Coordinator",
+          "organization": "Example Organization P09",
+          "start": "2024-01",
+          "end": "2026-10",
+          "evidence": "Scheduled weekly dispatch and reconciled inventory counts."
+        },
+        {
+          "id": "P09.work.2",
+          "title": "Operations Assistant",
+          "organization": "Example Organization P09",
+          "start": "2021-06",
+          "end": "2023-12",
+          "evidence": "Maintained stock logs and prepared shift handovers."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P09.skill.1",
+          "text": "Dispatch scheduling"
+        },
+        {
+          "id": "P09.skill.2",
+          "text": "Inventory reconciliation"
+        }
+      ],
+      "truthConstraints": [
+        "Promotion within same employer"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P10",
+      "language": "en",
+      "context": "experienced",
+      "target": "Data analyst",
+      "identity": {
+        "fieldId": "P10.name",
+        "name": "Fictional Candidate P10",
+        "email": "p10@example.invalid",
+        "emailFieldId": "P10.email"
+      },
+      "experience": [
+        {
+          "id": "P10.work.1",
+          "title": "Data Analyst",
+          "organization": "Example Organization P10",
+          "start": "2022-03",
+          "end": "2026-11",
+          "evidence": "Built SQL queries and a reporting workbook; reduced weekly preparation from 5 hours to 2 hours in the fictional scenario."
+        }
+      ],
+      "education": [],
+      "projects": [
+        {
+          "id": "P10.project.1",
+          "title": "Reporting dashboard",
+          "organization": "Example Organization P10",
+          "start": "2024-01",
+          "end": "2024-06",
+          "evidence": "Validated 3 source tables and documented refresh steps."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P10.skill.1",
+          "text": "SQL"
+        },
+        {
+          "id": "P10.skill.2",
+          "text": "Reporting"
+        },
+        {
+          "id": "P10.skill.3",
+          "text": "Data validation"
+        }
+      ],
+      "truthConstraints": [],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P11",
+      "language": "es",
+      "context": "experienced",
+      "target": "Técnico de automatización",
+      "identity": {
+        "fieldId": "P11.name",
+        "name": "Candidato ficticio P11 — Álvarez",
+        "email": "p11@example.invalid",
+        "emailFieldId": "P11.email"
+      },
+      "experience": [
+        {
+          "id": "P11.work.1",
+          "title": "Técnico de automatización",
+          "organization": "Example Organization P11",
+          "start": "2020-02",
+          "end": "2026-10",
+          "evidence": "Configuré alertas y realicé diagnóstico de fallas en estaciones de prueba."
+        }
+      ],
+      "education": [
+        {
+          "id": "P11.edu.1",
+          "title": "Certificado técnico de automatización",
+          "organization": "Example Training P11",
+          "date": "2019-12",
+          "status": "completed"
+        }
+      ],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P11.skill.1",
+          "text": "Diagnóstico técnico"
+        },
+        {
+          "id": "P11.skill.2",
+          "text": "Automatización"
+        },
+        {
+          "id": "P11.skill.3",
+          "text": "Configuración de alertas"
+        }
+      ],
+      "truthConstraints": [
+        "Conservar ortografía y tildes",
+        "Nombre ficticio de prueba con tilde"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P12",
+      "language": "en",
+      "context": "experienced",
+      "target": "Operations manager",
+      "identity": {
+        "fieldId": "P12.name",
+        "name": "Fictional Candidate P12",
+        "email": "p12@example.invalid",
+        "emailFieldId": "P12.email"
+      },
+      "experience": [
+        {
+          "id": "P12.work.1",
+          "title": "Operations Manager",
+          "organization": "Example Organization P12",
+          "start": "2020-08",
+          "end": "2026-11",
+          "evidence": "Coordinated three fictional teams across scheduling, reporting, and customer operations; documented service handover requirements, tracked weekly action items, and escalated unresolved exceptions to the relevant owner rather than claiming ownership of every team outcome."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P12.skill.1",
+          "text": "Cross-team coordination"
+        },
+        {
+          "id": "P12.skill.2",
+          "text": "Operational reporting"
+        },
+        {
+          "id": "P12.skill.3",
+          "text": "Service handovers"
+        }
+      ],
+      "truthConstraints": [],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P13",
+      "language": "en",
+      "context": "transition",
+      "target": "Customer success associate",
+      "identity": {
+        "fieldId": "P13.name",
+        "name": "Fictional Candidate P13",
+        "email": "p13@example.invalid",
+        "emailFieldId": "P13.email"
+      },
+      "experience": [
+        {
+          "id": "P13.work.1",
+          "title": "Sales Representative",
+          "organization": "Example Organization P13",
+          "start": "2021-01",
+          "end": "2026-09",
+          "evidence": "Led discovery calls and assisted new customer onboarding with a handover checklist."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P13.skill.1",
+          "text": "Discovery calls"
+        },
+        {
+          "id": "P13.skill.2",
+          "text": "Customer onboarding"
+        },
+        {
+          "id": "P13.skill.3",
+          "text": "Account handovers"
+        }
+      ],
+      "truthConstraints": [
+        "No customer success job title"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P14",
+      "language": "es",
+      "context": "transition",
+      "target": "Asistente de operaciones",
+      "identity": {
+        "fieldId": "P14.name",
+        "name": "Candidato ficticio P14",
+        "email": "p14@example.invalid",
+        "emailFieldId": "P14.email"
+      },
+      "experience": [
+        {
+          "id": "P14.work.1",
+          "title": "Asociada de tienda",
+          "organization": "Example Organization P14",
+          "start": "2020-04",
+          "end": "2026-10",
+          "evidence": "Verifiqué existencias y preparé horarios semanales de atención."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P14.skill.1",
+          "text": "Control de existencias"
+        },
+        {
+          "id": "P14.skill.2",
+          "text": "Programación de horarios"
+        }
+      ],
+      "truthConstraints": [
+        "Sin licencia de logística"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P15",
+      "language": "en",
+      "context": "transition",
+      "target": "Junior reporting analyst",
+      "identity": {
+        "fieldId": "P15.name",
+        "name": "Fictional Candidate P15",
+        "email": "p15@example.invalid",
+        "emailFieldId": "P15.email"
+      },
+      "experience": [
+        {
+          "id": "P15.work.1",
+          "title": "Administrative Assistant",
+          "organization": "Example Organization P15",
+          "start": "2022-02",
+          "end": "2026-11",
+          "evidence": "Used Excel pivot tables to summarize weekly requests."
+        }
+      ],
+      "education": [],
+      "projects": [
+        {
+          "id": "P15.project.1",
+          "title": "SQL learning exercises",
+          "organization": "Personal project P15",
+          "start": "2026-08",
+          "end": "2026-11",
+          "evidence": "Practiced basic SELECT statements; currently learning SQL, not proficient."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P15.skill.1",
+          "text": "Excel pivot tables"
+        },
+        {
+          "id": "P15.skill.2",
+          "text": "SQL: learning"
+        }
+      ],
+      "truthConstraints": [
+        "No professional SQL experience"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P16",
+      "language": "es",
+      "context": "transition",
+      "target": "Facilitadora de capacitación",
+      "identity": {
+        "fieldId": "P16.name",
+        "name": "Candidato ficticio P16",
+        "email": "p16@example.invalid",
+        "emailFieldId": "P16.email"
+      },
+      "experience": [
+        {
+          "id": "P16.work.1",
+          "title": "Docente",
+          "organization": "Example Organization P16",
+          "start": "2018-01",
+          "end": "2026-06",
+          "evidence": "Facilité sesiones de aprendizaje y diseñé materiales para un proyecto de clase."
+        }
+      ],
+      "education": [],
+      "projects": [
+        {
+          "id": "P16.project.1",
+          "title": "Taller de orientación",
+          "organization": "Example Organization P16",
+          "start": "2025-03",
+          "end": "2025-05",
+          "evidence": "Preparé ejercicios prácticos y recogí comentarios de 12 participantes."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P16.skill.1",
+          "text": "Facilitación"
+        },
+        {
+          "id": "P16.skill.2",
+          "text": "Diseño de materiales"
+        },
+        {
+          "id": "P16.skill.3",
+          "text": "Comunicación"
+        }
+      ],
+      "truthConstraints": [],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P17",
+      "language": "en",
+      "context": "transition",
+      "target": "Cybersecurity trainee",
+      "identity": {
+        "fieldId": "P17.name",
+        "name": "Fictional Candidate P17",
+        "email": "p17@example.invalid",
+        "emailFieldId": "P17.email"
+      },
+      "experience": [
+        {
+          "id": "P17.work.1",
+          "title": "Help Desk Associate",
+          "organization": "Example Organization P17",
+          "start": "2021-02",
+          "end": "2026-11",
+          "evidence": "Troubleshot login problems and documented escalation steps."
+        }
+      ],
+      "education": [
+        {
+          "id": "P17.edu.1",
+          "title": "Introductory cybersecurity course",
+          "organization": "Example Training P17",
+          "date": "2026-10",
+          "status": "completed"
+        }
+      ],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P17.skill.1",
+          "text": "Troubleshooting"
+        },
+        {
+          "id": "P17.skill.2",
+          "text": "Security fundamentals: introductory"
+        }
+      ],
+      "truthConstraints": [
+        "No professional cybersecurity experience",
+        "No security certification"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P18",
+      "language": "en",
+      "context": "transition",
+      "target": "Project administration assistant",
+      "identity": {
+        "fieldId": "P18.name",
+        "name": "Fictional Candidate P18",
+        "email": "p18@example.invalid",
+        "emailFieldId": "P18.email"
+      },
+      "experience": [
+        {
+          "id": "P18.work.1",
+          "title": "Office Coordinator",
+          "organization": "Example Organization P18",
+          "start": "2015-03",
+          "end": "2020-08",
+          "evidence": "Maintained schedules and prepared monthly meeting summaries."
+        }
+      ],
+      "education": [],
+      "projects": [
+        {
+          "id": "P18.project.1",
+          "title": "Portfolio scheduling board",
+          "organization": "Personal project P18",
+          "start": "2026-04",
+          "end": "2026-06",
+          "evidence": "Created a fictional project board with milestones and dependencies."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P18.skill.1",
+          "text": "Scheduling"
+        },
+        {
+          "id": "P18.skill.2",
+          "text": "Meeting summaries"
+        },
+        {
+          "id": "P18.skill.3",
+          "text": "Project planning practice"
+        }
+      ],
+      "truthConstraints": [
+        "Gap reason not provided"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P19",
+      "language": "en",
+      "context": "freelance",
+      "target": "Freelance visual designer",
+      "identity": {
+        "fieldId": "P19.name",
+        "name": "Fictional Candidate P19",
+        "email": "p19@example.invalid",
+        "emailFieldId": "P19.email"
+      },
+      "experience": [],
+      "education": [],
+      "projects": [
+        {
+          "id": "P19.project.1",
+          "title": "Brand asset project",
+          "organization": "Example Client P19B",
+          "start": "2026-03",
+          "end": "2026-06",
+          "evidence": "Delivered three fictional design concepts and incorporated client feedback."
+        },
+        {
+          "id": "P19.project.2",
+          "title": "Landing-page illustration",
+          "organization": "Example Client P19A",
+          "start": "2025-08",
+          "end": "2025-11",
+          "evidence": "Created a set of five illustrations for a fictional landing page."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P19.skill.1",
+          "text": "Visual design"
+        },
+        {
+          "id": "P19.skill.2",
+          "text": "Client feedback"
+        }
+      ],
+      "truthConstraints": [
+        "No permanent employment claimed"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P20",
+      "language": "es",
+      "context": "freelance",
+      "target": "Traductor independiente",
+      "identity": {
+        "fieldId": "P20.name",
+        "name": "Candidato ficticio P20",
+        "email": "p20@example.invalid",
+        "emailFieldId": "P20.email"
+      },
+      "experience": [],
+      "education": [],
+      "projects": [
+        {
+          "id": "P20.project.1",
+          "title": "Traducción de folleto",
+          "organization": "Example Client P20B",
+          "start": "2026-02",
+          "end": "2026-03",
+          "evidence": "Traduje 800 palabras del inglés al español y revisé la terminología."
+        },
+        {
+          "id": "P20.project.2",
+          "title": "Traducción de guía",
+          "organization": "Example Client P20A",
+          "start": "2025-09",
+          "end": "2025-10",
+          "evidence": "Traduje una guía del español al inglés y mantuve un glosario."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P20.skill.1",
+          "text": "Traducción EN-ES"
+        },
+        {
+          "id": "P20.skill.2",
+          "text": "Traducción ES-EN"
+        },
+        {
+          "id": "P20.skill.3",
+          "text": "Revisión terminológica"
+        }
+      ],
+      "truthConstraints": [
+        "Sin certificación de traducción verificada"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P21",
+      "language": "en",
+      "context": "freelance",
+      "target": "Independent consultant",
+      "identity": {
+        "fieldId": "P21.name",
+        "name": "Fictional Candidate P21",
+        "email": "p21@example.invalid",
+        "emailFieldId": "P21.email"
+      },
+      "experience": [],
+      "education": [],
+      "projects": [
+        {
+          "id": "P21.project.1",
+          "title": "Part-time workflow consultation",
+          "organization": "Example Client P21A",
+          "start": "2026-01",
+          "end": "2026-07",
+          "evidence": "Mapped a fictional service workflow, averaging four hours per week."
+        },
+        {
+          "id": "P21.project.2",
+          "title": "Concurrent part-time reporting support",
+          "organization": "Example Client P21B",
+          "start": "2026-03",
+          "end": "2026-08",
+          "evidence": "Prepared monthly fictional reports, averaging two hours per week."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P21.skill.1",
+          "text": "Workflow mapping"
+        },
+        {
+          "id": "P21.skill.2",
+          "text": "Reporting"
+        }
+      ],
+      "truthConstraints": [
+        "Concurrent part-time assignments, not two full-time jobs"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P22",
+      "language": "en",
+      "context": "freelance",
+      "target": "Project coordinator",
+      "identity": {
+        "fieldId": "P22.name",
+        "name": "Fictional Candidate P22",
+        "email": "p22@example.invalid",
+        "emailFieldId": "P22.email"
+      },
+      "experience": [
+        {
+          "id": "P22.work.1",
+          "title": "Administrative Assistant",
+          "organization": "Example Organization P22",
+          "start": "2019-03",
+          "end": "2022-12",
+          "evidence": "Tracked internal requests and meeting actions."
+        }
+      ],
+      "education": [],
+      "projects": [
+        {
+          "id": "P22.project.1",
+          "title": "Freelance project schedule",
+          "organization": "Example Client P22",
+          "start": "2024-02",
+          "end": "2024-09",
+          "evidence": "Agreed three delivery milestones and recorded approvals."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P22.skill.1",
+          "text": "Milestone tracking"
+        },
+        {
+          "id": "P22.skill.2",
+          "text": "Meeting actions"
+        }
+      ],
+      "truthConstraints": [
+        "Project not permanent employment"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P23",
+      "language": "es",
+      "context": "freelance",
+      "target": "Coordinador de proyectos",
+      "identity": {
+        "fieldId": "P23.name",
+        "name": "Candidato ficticio P23",
+        "email": "p23@example.invalid",
+        "emailFieldId": "P23.email"
+      },
+      "experience": [
+        {
+          "id": "P23.work.1",
+          "title": "Coordinador por contrato",
+          "organization": "Example Organization P23",
+          "start": "2025-02",
+          "end": "2025-11",
+          "evidence": "Contrato temporal: actualicé cronogramas; el equipo terminó el proyecto. No afirmo haber dirigido todo el equipo."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P23.skill.1",
+          "text": "Cronogramas"
+        },
+        {
+          "id": "P23.skill.2",
+          "text": "Seguimiento de tareas"
+        }
+      ],
+      "truthConstraints": [
+        "Contrato de duración determinada"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P24",
+      "language": "en",
+      "context": "freelance",
+      "target": "Portfolio web assistant",
+      "identity": {
+        "fieldId": "P24.name",
+        "name": "Fictional Candidate P24",
+        "email": "p24@example.invalid",
+        "emailFieldId": "P24.email",
+        "portfolio": "https://example.invalid/p24"
+      },
+      "experience": [],
+      "education": [],
+      "projects": [
+        {
+          "id": "P24.project.1",
+          "title": "Fictional portfolio prototype",
+          "organization": "Personal project P24",
+          "start": "2026-01",
+          "end": "2026-07",
+          "evidence": "Created a static demonstration site and documented the user flow."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P24.skill.1",
+          "text": "Static web pages"
+        },
+        {
+          "id": "P24.skill.2",
+          "text": "Documentation"
+        }
+      ],
+      "truthConstraints": [
+        "No client references or testimonials"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P25",
+      "language": "en",
+      "context": "career-gap",
+      "target": "Customer service associate",
+      "identity": {
+        "fieldId": "P25.name",
+        "name": "Fictional Candidate P25",
+        "email": "p25@example.invalid",
+        "emailFieldId": "P25.email"
+      },
+      "experience": [
+        {
+          "id": "P25.work.1",
+          "title": "Customer Service Associate",
+          "organization": "Example Organization P25",
+          "start": "2016-02",
+          "end": "2020-05",
+          "evidence": "Answered enquiries and logged escalations."
+        },
+        {
+          "id": "P25.work.2",
+          "title": "Retail Assistant",
+          "organization": "Example Organization P25A",
+          "start": "2013-04",
+          "end": "2015-12",
+          "evidence": "Helped customers locate products."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P25.skill.1",
+          "text": "Customer communication"
+        },
+        {
+          "id": "P25.skill.2",
+          "text": "Escalation recording"
+        }
+      ],
+      "truthConstraints": [
+        "No work dates after 2020-05",
+        "Gap explanation not supplied"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P26",
+      "language": "es",
+      "context": "international",
+      "target": "Asistente remoto de soporte",
+      "identity": {
+        "fieldId": "P26.name",
+        "name": "Candidato ficticio P26",
+        "email": "p26@example.invalid",
+        "emailFieldId": "P26.email",
+        "locationPreference": "Trabajo remoto; ubicación elegida: Costa Rica"
+      },
+      "experience": [
+        {
+          "id": "P26.work.1",
+          "title": "Agente de soporte",
+          "organization": "Example Organization P26",
+          "start": "2021-05",
+          "end": "2026-08",
+          "evidence": "Gestioné solicitudes por correo y actualicé registros de casos."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P26.skill.1",
+          "text": "Soporte por correo"
+        },
+        {
+          "id": "P26.skill.2",
+          "text": "Registro de casos"
+        }
+      ],
+      "truthConstraints": [
+        "Autorización de trabajo desconocida"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P27",
+      "language": "en",
+      "context": "career-gap",
+      "target": "Operations associate",
+      "identity": {
+        "fieldId": "P27.name",
+        "name": "Fictional Candidate P27",
+        "email": "p27@example.invalid",
+        "emailFieldId": "P27.email"
+      },
+      "experience": [
+        {
+          "id": "P27.work.1",
+          "title": "Operations Associate",
+          "organization": "Example Organization P27",
+          "start": "2019-08",
+          "end": "2026-04",
+          "evidence": "Maintained process logs and reconciled stock records."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P27.skill.1",
+          "text": "Process documentation"
+        },
+        {
+          "id": "P27.skill.2",
+          "text": "Stock reconciliation"
+        }
+      ],
+      "truthConstraints": [
+        "Recent employment ended; reason not supplied"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P28",
+      "language": "en",
+      "context": "international",
+      "target": "Technical trainee",
+      "identity": {
+        "fieldId": "P28.name",
+        "name": "Fictional Candidate P28",
+        "email": "p28@example.invalid",
+        "emailFieldId": "P28.email"
+      },
+      "experience": [],
+      "education": [
+        {
+          "id": "P28.edu.1",
+          "title": "Diploma Técnico en Electrónica",
+          "organization": "Example Institute P28",
+          "date": "2020-06",
+          "status": "completed"
+        }
+      ],
+      "projects": [
+        {
+          "id": "P28.project.1",
+          "title": "Electronics practice project",
+          "organization": "Example Institute P28",
+          "start": "2020-02",
+          "end": "2020-05",
+          "evidence": "Assembled a low-voltage test circuit under supervision."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P28.skill.1",
+          "text": "Electronics: practical coursework"
+        }
+      ],
+      "truthConstraints": [
+        "Credential equivalence not confirmed",
+        "No professional licence claimed"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P29",
+      "language": "es",
+      "context": "international",
+      "target": "Analista de operaciones",
+      "identity": {
+        "fieldId": "P29.name",
+        "name": "Candidato ficticio P29",
+        "email": "p29@example.invalid",
+        "emailFieldId": "P29.email"
+      },
+      "experience": [
+        {
+          "id": "P29.work.1",
+          "title": "Analista de operaciones / Operations Analyst",
+          "organization": "Example Organization P29",
+          "start": "2022-01",
+          "end": "2026-10",
+          "evidence": "Elaboré análisis de métricas con Microsoft Excel y Power BI; revisé datos de inventario."
+        }
+      ],
+      "education": [],
+      "projects": [],
+      "skills": [
+        {
+          "id": "P29.skill.1",
+          "text": "Análisis de métricas"
+        },
+        {
+          "id": "P29.skill.2",
+          "text": "Microsoft Excel"
+        },
+        {
+          "id": "P29.skill.3",
+          "text": "Power BI"
+        }
+      ],
+      "truthConstraints": [
+        "Preservar texto bilingüe y tildes"
+      ],
+      "workAuthorization": "unknown"
+    },
+    {
+      "id": "P30",
+      "language": "en",
+      "context": "experienced",
+      "target": "Accessibility and multi-page stress test",
+      "identity": {
+        "fieldId": "P30.name",
+        "name": "Fictional Candidate P30",
+        "email": "p30@example.invalid",
+        "emailFieldId": "P30.email"
+      },
+      "experience": [
+        {
+          "id": "P30.work.1",
+          "title": "Senior Coordinator of Cross-Functional Service Operations and Reporting",
+          "organization": "Example Organization for Extended Operations, Service and Reporting P30",
+          "start": "2024-01",
+          "end": "2026-11",
+          "evidence": "Managed a fictional weekly calendar and prepared service updates. Coordinated handovers across three workstreams, maintained an issues register, and provided a written summary of unresolved items to supervisors. Prepared an itemized set of meeting notes for each workstream and recorded who owned each action, whether it was completed, and what had to be clarified in the next planning cycle. Maintained a separate factual summary of completed actions rather than treating pending work as completed."
+        },
+        {
+          "id": "P30.work.2",
+          "title": "Service Operations Coordinator",
+          "organization": "Example Organization P30B",
+          "start": "2021-02",
+          "end": "2023-12",
+          "evidence": "Maintained service schedules and documented process changes; reviewed exception reports and coordinated meeting actions. Recorded the status of individual service requests, documented operational handovers and prepared an accessible plain-text process outline with labeled responsibilities. Reviewed incomplete notes with fictional colleagues and updated fields only after clarification."
+        },
+        {
+          "id": "P30.work.3",
+          "title": "Scheduling Specialist",
+          "organization": "Example Organization P30C",
+          "start": "2018-03",
+          "end": "2021-01",
+          "evidence": "Prepared shift schedules and checked coverage of required tasks, recording changes and notifying fictional team leads. Checked scheduling conflicts against stated availability, prepared backup arrangements, and maintained a separate list of exceptions that still required a decision. Kept original and revised schedule dates visible to support later verification."
+        },
+        {
+          "id": "P30.work.4",
+          "title": "Operations Assistant",
+          "organization": "Example Organization P30D",
+          "start": "2015-04",
+          "end": "2018-02",
+          "evidence": "Reconciled logs, checked record completeness, and prepared weekly summaries for supervisors. Prepared checklists for repetitive tasks, grouped outstanding items by priority, and summarized discrepancies in a written handover document. Helped maintain a searchable internal list of process notes without claiming management authority."
+        },
+        {
+          "id": "P30.work.5",
+          "title": "Office Assistant",
+          "organization": "Example Organization P30E",
+          "start": "2012-03",
+          "end": "2015-03",
+          "evidence": "Prepared file lists and organized incoming requests with consistent labels. Collected missing forms, tracked unanswered queries, maintained consistent file names, and prepared a written status summary each week for the fictional office supervisor. Reported gaps in the records without inventing missing information."
+        }
+      ],
+      "education": [
+        {
+          "id": "P30.edu.1",
+          "title": "Certificate in Service Operations and Reporting",
+          "organization": "Example Training P30",
+          "date": "2020-09",
+          "status": "completed"
+        },
+        {
+          "id": "P30.edu.2",
+          "title": "Diploma in Business Administration",
+          "organization": "Example College P30",
+          "date": "2011-06",
+          "status": "completed"
+        }
+      ],
+      "projects": [
+        {
+          "id": "P30.project.1",
+          "title": "Long-form process improvement portfolio",
+          "organization": "Personal project P30",
+          "start": "2026-01",
+          "end": "2026-04",
+          "evidence": "Prepared six fictional process maps, documented workflow assumptions and known limitations, and compiled a sample register with distinct owners and dates."
+        },
+        {
+          "id": "P30.project.2",
+          "title": "Documentation quality project",
+          "organization": "Personal project P30",
+          "start": "2025-01",
+          "end": "2025-06",
+          "evidence": "Reviewed synthetic records for missing dates and duplicated headings, and wrote a checklist to separate reported evidence from unsupported claims."
+        }
+      ],
+      "skills": [
+        {
+          "id": "P30.skill.1",
+          "text": "Cross-functional service coordination and handover documentation"
+        },
+        {
+          "id": "P30.skill.2",
+          "text": "Operational reporting and reconciliation of structured records"
+        },
+        {
+          "id": "P30.skill.3",
+          "text": "Exception tracking, action logs and written escalation summaries"
+        },
+        {
+          "id": "P30.skill.4",
+          "text": "Clear chronological documentation of roles and project evidence"
+        },
+        {
+          "id": "P30.skill.5",
+          "text": "Scheduling and multi-workstream planning"
+        }
+      ],
+      "truthConstraints": [
+        "Test page breaks and long lines; actual two-page result must be verified"
+      ],
+      "workAuthorization": "unknown"
+    }
+  ]
+}
