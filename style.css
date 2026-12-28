@@ -68,3 +68,23 @@
   .nav{overflow-wrap:anywhere}
   .sidebar .sidefoot{display:none}
 }
+
+@media screen{
+  .cv-advice{margin:12px 0;border-block:1px solid var(--line)}
+  .cv-approval{padding:16px;background:#f0f7f2;border-radius:10px;margin-bottom:18px}
+  .cv-approval p:last-child{margin:8px 0 0}
+  #cv-compare{margin-top:10px}
+  #cv-builder .actions+.actions{margin-top:10px}
+  #cv-builder label+.actions{margin-top:16px}
+}
+@media screen and (max-width:720px){
+  .shell{align-content:start}
+  .sidebar{padding:10px 12px;gap:8px}
+  .sidebar .brand small,.sidebar nav svg{display:none}
+  .sidebar nav{gap:2px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sidebar .nav{min-height:40px;padding:5px;justify-content:center;text-align:center;line-height:1.25}
+  .sidebar [data-view="private"]{grid-column:span 2}
+  .sidebar [data-view="data"]{grid-column:span 2}
+  #cv-compare{width:100%}
+  .cv-approval{padding:12px}
+}

@@ -122,7 +122,8 @@ function cvGuideRender(){
   }
   const phase=g.stage.startsWith('paste')?'Review notes':g.stage.startsWith('header')?'Your details':g.stage==='preview'?'Preview':'Your entries';
   const steps=cvMode==='existing'?['Review notes','Your details','Your entries','Preview']:['Your details','Your entries','Preview'];
-  const current=steps.indexOf(phase)+1;
+  // Optional notes opened from the entries hub belong to that step.
+  const current=steps.indexOf(phase==='Review notes'&&g.pasteReturn==='hub'?'Your entries':phase)+1;
   root.innerHTML='<div class="guide-progress">Step '+current+' of '+steps.length+' · '+phase+'<progress aria-label="CV steps" value="'+current+'" max="'+steps.length+'"></progress></div><h2 id="cv-step-title" tabindex="-1">'+esc(title)+'</h2>'+body+'<p id="cv-feedback" role="alert" class="error"></p>';
 }
 function cvGuideRefresh(){cvRender();$('#cv-step-title')?.focus();}

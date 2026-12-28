@@ -107,7 +107,7 @@ function privatePage(){
   '<details id="draft-notes"><summary>Optional profile notes</summary><label for="private-profile">Fictional profile notes</label><textarea class="wide" id="private-profile" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea>'+
   '</details><details id="draft-job"><summary>Compare with a job</summary><label for="private-job">Fictional job description</label><textarea class="wide" id="private-job" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea></details>'+
   '<p id="private-limits" class="help">Up to '+W.privateTextLimit+' characters per field. No sensitive identity information, credentials, financial or medical information. Browser or device features and extensions may retain or access text; use a trusted device.</p>'+
-  '<p id="private-status" role="status" aria-live="polite">No draft text yet.</p><p id="private-error" role="alert" class="error"></p><div class="actions"><button type="button" data-action="export-private" id="private-export" disabled>Download local draft</button><button type="button" data-action="clear-private" class="secondary">Clear private workspace</button></div>'+
+  '<p id="private-status" role="status" aria-live="polite">No draft text yet.</p><p id="private-error" role="alert" class="error"></p><div class="actions"><button type="button" data-action="export-private" id="private-export" class="secondary" disabled>Download local draft</button><button type="button" data-action="return-to-cv">Start or review my CV</button><button type="button" data-action="clear-private" class="secondary">Clear private workspace</button></div>'+
   '<p class="help">Downloaded text is unencrypted and may be copied or synced by your device. Clearing this workspace will not delete downloaded files. The CV builder uses only the facts you confirm.</p></section><section class="card cv-builder" id="job-review"></section>';
 }
 function syncPrivateFields(){
@@ -234,6 +234,18 @@ async function restore(e){
   }catch(err){announce(err.message);}finally{mutating=false;e.target.value='';}
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||mutating)return;try{if(b.dataset.view){go(b.dataset.view);return;}if(b.id==='sample'){if(!leavePrivate())return;sample=true;filters={query:'',stage:'all',type:'all'};go('dashboard');return;}const a=b.dataset.action;if(!a)return;
+  // Move focus within the same private session without re-rendering either editor.
+  if(a==='return-to-cv'&&cvActive()){
+    ($('#cv-step-title')||$('#cv-builder button')).focus();
+    return;
+  }
+  if(a==='continue-comparison'&&cvActive()&&cvReviewed){
+    $('#draft-job').open=true;
+    const field=$('#private-job');
+    const target=jobFresh()?$('#job-review h2'):$('#job-review [data-job-action="analyze"]');
+    (field.value.trim()?target:field).focus();
+    return;
+  }
   if(a.startsWith('begin-')){
     go('private');
     if(!$('#cv-builder'))return;

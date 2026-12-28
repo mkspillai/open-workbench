@@ -109,6 +109,66 @@ class GuidedCV(unittest.TestCase):
         page.get_by_role('button',name='Improve an existing CV',exact=True).click()
         self.assertTrue(page.get_by_label('Fictional CV text or career notes').is_visible())
 
+    def test_fresh_revisit_progress(self):
+        def progress(step,label):
+            bar=self.cv.locator('progress')
+            self.assertEqual(bar.get_attribute('max'),'3')
+            self.assertEqual(bar.get_attribute('value'),str(step))
+            self.assertIn(f'Step {step} of 3 · {label}',self.cv.inner_text())
+        self.start()
+        self.click('Add a skill')
+        self.page.get_by_label('What can you do that you could explain to someone?').fill('Scheduling')
+        self.next();self.click('Confirm entry')
+        progress(2,'Your entries')
+        self.click('Review pasted lines')
+        progress(2,'Review notes')
+        self.page.get_by_label('Fictional CV text or career notes').fill('Fictional scheduling')
+        self.click('Review pasted lines')
+        progress(2,'Review notes')
+        self.click('Finish reviewing lines')
+        progress(2,'Your entries')
+        self.click('Review my CV')
+        progress(3,'Preview')
+
+    def test_job_first_keyboard_round_trip(self):
+        page=self.page
+        downloads=[]
+        page.on('download',lambda d:downloads.append(d))
+        for width in (320,390,768,1440):
+            page.set_viewport_size({'width':width,'height':844})
+            def activate(label):
+                page.get_by_role('button',name=label,exact=True).press('Enter')
+            def focused(selector):
+                self.assertTrue(page.locator(selector+':focus').is_visible(),selector)
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width)
+            activate('Overview');activate('Compare my CV with a job')
+            focused('#private-job')
+            text='Required: Scheduling'
+            page.keyboard.insert_text(text)
+            activate('Start or review my CV')
+            focused('[data-action="cv-start:fresh"]')
+            self.start(name='Fictional Candidate')
+            self.click('Add a skill')
+            page.get_by_label('What can you do that you could explain to someone?').fill('Scheduling')
+            self.next();self.click('Confirm entry')
+            self.click('Review my CV')
+            self.assertTrue(self.cv.locator('#cv-compare').is_disabled())
+            page.get_by_label('I checked the preview and approve the content for export.').press('Space')
+            page.keyboard.press('Tab');focused('#cv-compare')
+            page.keyboard.press('Enter');focused('[data-job-action="analyze"]')
+            self.assertEqual(page.locator('#private-job').input_value(),text)
+            self.report(text)
+            self.assertIn('Scheduling',self.job.locator('#job-report').inner_text())
+            activate('Start or review my CV');focused('#cv-step-title')
+            activate('Edit personal details')
+            self.header(name='Fictional Revision');self.preview()
+            activate('Continue to job comparison')
+            focused('[data-job-action="analyze"]')
+            self.assertEqual(page.locator('#private-job').input_value(),text)
+            self.assertEqual(self.job.locator('[data-job-action="download"]').count(),0)
+            self.assertIn('previous review is paused',self.job.inner_text())
+        self.assertEqual(downloads,[])
+
     def test_job_first_edit_and_reapprove(self):
         page=self.page
         page.get_by_role('button',name='Overview',exact=True).click()
@@ -333,6 +393,8 @@ class GuidedCV(unittest.TestCase):
         tab_to('Review my CV');self.page.keyboard.press('Enter')
         self.assertIn('Organizing schedules',self.cv.locator('.cv-preview').inner_text())
         tab_to('I checked the preview and approve the content for export.');self.page.keyboard.press('Space')
+        tab_to('Continue to job comparison');self.page.keyboard.press('Enter')
+        self.assertTrue(self.page.locator('#private-job:focus').is_visible())
         tab_to('Fictional job description');self.page.keyboard.insert_text('Required qualifications:\n- Organizing schedules.')
         tab_to('Review job text');self.page.keyboard.press('Enter')
         tab_to('Confirmed CV evidence');self.page.keyboard.press('ArrowDown')
