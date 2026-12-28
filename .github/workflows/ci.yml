@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python build.py && git diff --exit-code -- index.html
-      - run: node --check ui.js && node --test test-core.cjs research/validate-cv-fixtures.cjs research/validate-job-pairs.cjs && python test-security.py
+      - run: node --check ui.js && node --check cv-model.js && node --test test-core.cjs test-cv.cjs research/validate-cv-fixtures.cjs research/validate-job-pairs.cjs && python test-security.py
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: python smoke-test.py
