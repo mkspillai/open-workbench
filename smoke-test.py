@@ -87,6 +87,40 @@ with sync_playwright() as p:
         first.get_by_role('heading',name='First tab').wait_for()
         second.get_by_text('Saved records changed in another tab.').wait_for()
         assert first.evaluate("JSON.parse(localStorage.getItem('open-workbench.v1')).records.map(r=>r.title)")==['First tab']
+        # Stale export must not download the old snapshot; reload exports current records.
+        export_events=[]
+        second.on('download',lambda d:export_events.append(d))
+        second.get_by_role('button',name='Data & privacy').click()
+        second.get_by_role('button',name='Export JSON backup').click()
+        second.get_by_text('Saved records changed in another tab. Reload before exporting a backup.').wait_for()
+        assert not export_events
+        second.reload()
+        second.get_by_role('button',name='Data & privacy').click()
+        with second.expect_download() as dl:
+            second.get_by_role('button',name='Export JSON backup').click()
+        assert [r['title'] for r in json.loads(Path(dl.value.path()).read_text())['records']]==['First tab']
+        # Queue a fresh export behind a writer and change the data while holding the lock.
+        first.evaluate("""() => {window.releaseQA=null;window.qaLock=navigator.locks.request('open-workbench.v1',()=>new Promise(r=>window.releaseQA=r));}""")
+        first.wait_for_function('() => window.releaseQA !== null')
+        before=len(export_events)
+        second.get_by_role('button',name='Export JSON backup').click()
+        first.wait_for_function("() => navigator.locks.query().then(q=>q.pending.length===1)")
+        first.evaluate("""() => {const raw=JSON.parse(localStorage.getItem('open-workbench.v1'));raw.records[0].company='Updated by another tab';localStorage.setItem('open-workbench.v1',JSON.stringify(raw));}""")
+        first.evaluate('window.releaseQA()')
+        second.get_by_text('Saved records changed in another tab. Reload before exporting a backup.').wait_for()
+        assert len(export_events)==before
+        second.reload()
+        second.get_by_role('button',name='Explore an example').click()
+        second.get_by_role('button',name='Data & privacy').click()
+        second.get_by_text('Backups are unavailable in example mode').wait_for()
+        assert second.get_by_role('button',name='Export JSON backup').count()==0
+        assert second.get_by_role('button',name='Restore JSON backup').count()==0
+        assert len(export_events)==before
+        second.get_by_role('button',name='Exit example').click()
+        second.get_by_role('button',name='Data & privacy').click()
+        with second.expect_download() as dl:
+            second.get_by_role('button',name='Export JSON backup').click()
+        assert json.loads(Path(dl.value.path()).read_text())['records'][0]['company']=='Updated by another tab'
         second.reload()
         second.get_by_role('button',name='Application tracker').click()
         second.get_by_role('heading',name='First tab').wait_for()
@@ -102,6 +136,11 @@ with sync_playwright() as p:
         tab.get_by_role('button',name='Add opportunity').first.click()
         assert not tab.locator('#editor').is_visible()
         tab.get_by_role('button',name='Data & privacy').click()
+        corrupt_downloads=[]
+        tab.on('download',lambda d:corrupt_downloads.append(d))
+        tab.get_by_role('button',name='Export JSON backup').click()
+        tab.get_by_text('Original readable records are unavailable; refusing to export an empty substitute.').wait_for()
+        assert not corrupt_downloads
         recovered={"version":1,"records":[{"id":"restored","title":"Recovered job","company":"QA","type":"job","stage":"Saved","followup":"","notes":"","source":""}]}
         valid=json.dumps(recovered).encode()
         def load_file(t,content):
@@ -135,6 +174,11 @@ with sync_playwright() as p:
         denied.goto(url)
         denied.locator('#storage-warning').wait_for()
         denied.get_by_role('button',name='Data & privacy').click()
+        denied_downloads=[]
+        denied.on('download',lambda d:denied_downloads.append(d))
+        denied.get_by_role('button',name='Export JSON backup').click()
+        denied.get_by_text('Original readable records are unavailable; refusing to export an empty substitute.').wait_for()
+        assert not denied_downloads
         load_file(denied,valid)
         denied.get_by_text('Browser storage is unavailable. Enable storage and reload before restoring a backup.').wait_for()
         assert raw(tab)==corrupt
@@ -165,4 +209,4 @@ with sync_playwright() as p:
     finally:
         server.shutdown(); server.server_close()
     b.close()
-print('Browser smoke passed: project economics, warnings, edit, sample isolation, persistence, backup/restore, mobile and serialized cross-tab writes, corrupt-data recovery and denied/stale recovery protection.')
+print('Browser smoke passed: project economics, warnings, edit, sample isolation, persistence, backup/restore, mobile and serialized cross-tab writes, corrupt-data recovery and denied/stale recovery protection, stale/private export.')
