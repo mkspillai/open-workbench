@@ -16,7 +16,7 @@ class Security(unittest.TestCase):
         root=Path(__file__).parent
         with tempfile.TemporaryDirectory() as d:
             dest=Path(d)
-            for name in ('build.py','app.html','style.css','core.js','cv-model.js','cv-ui.js','job-model.js','job-ui.js','ui.js'):
+            for name in ('build.py','app.html','style.css','core.js','cv-model.js','cv-ui.js','cv-guide.js','job-model.js','job-ui.js','ui.js'):
                 shutil.copyfile(root/name,dest/name)
             env=dict(os.environ,LC_ALL='C',LANG='C',PYTHONUTF8='0',PYTHONCOERCECLOCALE='0')
             subprocess.run([sys.executable,str(dest/'build.py')],env=env,check=True)

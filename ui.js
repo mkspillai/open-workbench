@@ -58,13 +58,13 @@ function learningResults(){const f=Object.fromEntries(new FormData($('#learning-
 function privatePage(){
   if(window.top!==window.self)return heading('Private workspace','Open the standalone app directly before using this workspace.')+'<section class="card"><p>The private workspace does not accept input inside an embedded frame.</p></section>';
   if(sample)return heading('Private workspace','Exit example mode to use the synthetic-only private workspace test.')+'<section class="card"><p>Example mode does not accept or export private draft text.</p></section>';
-  return heading('Private workspace','Your draft remains in this tab while you work.')+
+  return heading('Private workspace','Your draft remains in this tab while you work.')+'<section class="card cv-builder" id="cv-builder"></section>'+
   '<section class="card"><h2>Prototype — fictional text only</h2><p>Use made-up profile notes and job text to test this workspace. Do not paste a real CV or personal information yet. Nothing is saved by the workspace; leaving the workspace, clearing it or reloading loses the draft. No account or AI service is used.</p>'+
   '<div class="formgrid"><label class="wide" for="private-profile">Fictional profile notes</label><textarea class="wide" id="private-profile" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea>'+
   '<label class="wide" for="private-job">Fictional job description</label><textarea class="wide" id="private-job" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea></div>'+
   '<p id="private-limits" class="help">Up to '+W.privateTextLimit+' characters per field. No sensitive identity information, credentials, financial or medical information. Browser or device features and extensions may retain or access text; use a trusted device.</p>'+
   '<p id="private-status" role="status" aria-live="polite">No draft text yet.</p><p id="private-error" role="alert" class="error"></p><div class="actions"><button type="button" data-action="export-private" id="private-export" disabled>Download local draft</button><button type="button" data-action="clear-private" class="secondary">Clear private workspace</button></div>'+
-  '<p class="help">Downloaded text is unencrypted and may be copied or synced by your device. Clearing this workspace will not delete downloaded files. The CV builder below uses only the facts you confirm.</p></section><section class="card cv-builder" id="cv-builder"></section><section class="card cv-builder" id="job-review"></section>';
+  '<p class="help">Downloaded text is unencrypted and may be copied or synced by your device. Clearing this workspace will not delete downloaded files. The CV builder uses only the facts you confirm.</p></section><section class="card cv-builder" id="job-review"></section>';
 }
 function syncPrivateFields(){
   const profile=$('#private-profile'),job=$('#private-job');

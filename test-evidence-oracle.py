@@ -66,6 +66,7 @@ try:
         for pair in pairs['pairs']:
             p = by_id[pair['profileId']]
             click('Start from scratch')
+            click('Use full editor')
             identity = p['identity']
             set_fields({'identity.name': identity['name'], 'identity.email': identity['email'],
                         'identity.portfolio': identity.get('portfolio', ''),

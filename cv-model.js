@@ -65,6 +65,19 @@ const CVModel=(()=>{
     const l=language==='es'?['Herramientas o métodos: ','Resultado: ']:['Tools or methods: ','Outcome: '];
     return [a,m?l[0]+m:'',o?l[1]+o:''].filter(Boolean).join('\n');
   }
+  // Split pasted text into reviewable source lines only. No line is interpreted
+  // as a fact, classification, qualification or instruction by this function.
+  function candidateLines(source){
+    if(typeof source!=='string'||source.length>maxTotal||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(source))error();
+    const lines=[];
+    for(const m of source.matchAll(/[^\r\n]+/g)){
+      const line=m[0].trim();if(!line)continue;
+      if(line.length>2000||lines.length>=80)throw Error('Review no more than 80 short lines at a time; split longer lines first.');
+      const start=m.index+m[0].indexOf(line);
+      lines.push({source:line,start,end:start+line.length});
+    }
+    return lines;
+  }
   function compileCV(draft,variant){
     if(!Object.hasOwn(order,variant))error();
     const p=confirmedProfile(draft),l=labels[p.language];
@@ -97,6 +110,6 @@ const CVModel=(()=>{
     }
     return {detected,ambiguous,missing,inOrder:!ambiguous.length&&!missing.length&&positions.every((p,i)=>i===0||positions[i-1]<p)};
   }
-  return Object.freeze({compileCV,confirmedProfile,recommendTemplate,factualStatement,inspectPlainText});
+  return Object.freeze({compileCV,confirmedProfile,recommendTemplate,factualStatement,candidateLines,inspectPlainText});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=CVModel;

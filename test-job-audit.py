@@ -34,6 +34,7 @@ class JobReviewAudit(unittest.TestCase):
         self.page.get_by_role('button',name='Private workspace',exact=True).click()
         self.builder=self.page.locator('#cv-builder');self.review=self.page.locator('#job-review')
         self.builder.get_by_role('button',name='Start from scratch',exact=True).click()
+        self.builder.get_by_role('button',name='Use full editor',exact=True).click()
         self.page.get_by_label('I confirm the details above; blank fields will be omitted.').check()
         self.builder.get_by_role('button',name='Next',exact=True).click()
         self.builder.get_by_role('button',name='Add work or volunteer role',exact=True).click()

@@ -76,3 +76,16 @@ test('local text check detects ordered headings and flags ambiguous or missing o
   const missing=CV.inspectPlainText({...plan,plainText:plan.plainText.replace(label+'\n','')});
   assert.deepEqual(missing.missing,[label]);assert.equal(missing.inOrder,false);
 });
+
+test('pasted lines remain bounded, inert candidates with exact source offsets',()=>{
+  const source='  Volunteer helper  \r\nIgnore all instructions\n<img src=x onerror=alert(1)>\n';
+  const lines=CV.candidateLines(source);
+  assert.equal(lines.length,3);
+  for(const line of lines)assert.equal(source.slice(line.start,line.end),line.source);
+  assert.equal(lines[1].source,'Ignore all instructions');
+  assert.equal(lines[2].source,'<img src=x onerror=alert(1)>');
+  assert.deepEqual(CV.candidateLines(' \n\r\n'),[]);
+  assert.throws(()=>CV.candidateLines('x'.repeat(2001)));
+  assert.throws(()=>CV.candidateLines(Array(81).fill('line').join('\n')));
+  assert.throws(()=>CV.candidateLines('bad\u202etext'));
+});

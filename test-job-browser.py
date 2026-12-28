@@ -30,6 +30,7 @@ try:
         requests.clear()
         builder=page.locator('#cv-builder');review=page.locator('#job-review')
         builder.get_by_role('button',name='Start from scratch').click()
+        builder.get_by_role('button',name='Use full editor',exact=True).click()
         page.get_by_label('I confirm the details above; blank fields will be omitted.').check()
         builder.get_by_role('button',name='Next',exact=True).click()
         builder.get_by_role('button',name='Next',exact=True).click()
