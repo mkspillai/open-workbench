@@ -64,7 +64,7 @@ function privatePage(){
   '<label class="wide" for="private-job">Fictional job description</label><textarea class="wide" id="private-job" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea></div>'+
   '<p id="private-limits" class="help">Up to '+W.privateTextLimit+' characters per field. No sensitive identity information, credentials, financial or medical information. Browser or device features and extensions may retain or access text; use a trusted device.</p>'+
   '<p id="private-status" role="status" aria-live="polite">No draft text yet.</p><p id="private-error" role="alert" class="error"></p><div class="actions"><button type="button" data-action="export-private" id="private-export" disabled>Download local draft</button><button type="button" data-action="clear-private" class="secondary">Clear private workspace</button></div>'+
-  '<p class="help">Downloaded text is unencrypted and may be copied or synced by your device. Clearing this workspace will not delete downloaded files. This prototype does not generate or evaluate a CV yet.</p></section>';
+  '<p class="help">Downloaded text is unencrypted and may be copied or synced by your device. Clearing this workspace will not delete downloaded files. The CV builder below uses only the facts you confirm.</p></section><section class="card cv-builder" id="cv-builder"></section>';
 }
 function syncPrivateFields(){
   const profile=$('#private-profile'),job=$('#private-job');
@@ -83,9 +83,10 @@ function syncPrivateFields(){
   }
 }
 function privateHasInput(){
-  return privateSession.hasText()||Boolean($('#private-profile')?.value||$('#private-job')?.value);
+  return cvHasInput()||privateSession.hasText()||Boolean($('#private-profile')?.value||$('#private-job')?.value);
 }
 function clearPrivate(){
+  cvClear();
   privateSession.clear();
   const p=$('#private-profile'),j=$('#private-job');
   if(p)p.value='';
@@ -120,7 +121,7 @@ function render(){document.querySelectorAll('[data-view]').forEach(b=>{const a=b
   if(view==='check'){checkResult();$('#checkform').addEventListener('submit',e=>{e.preventDefault();checkResult();});$('#checkform').addEventListener('change',checkResult);}
   if(view==='tracker'){entries();$('#search').addEventListener('input',e=>{filters.query=e.target.value;entries();});$('#filter-stage').addEventListener('change',e=>{filters.stage=e.target.value;entries();});$('#filter-type').addEventListener('change',e=>{filters.type=e.target.value;entries();});}
   if(view==='learning'){$('#learning-form').addEventListener('submit',e=>{e.preventDefault();learningResults();});$('#learning-form').addEventListener('reset',()=>{$('#learning-results').replaceChildren();});}
-  if(view==='private'&&$('#private-profile')){clearPrivate();$('#private-profile').addEventListener('input',syncPrivateFields);$('#private-job').addEventListener('input',syncPrivateFields);}
+  if(view==='private'&&$('#private-profile')){clearPrivate();$('#private-profile').addEventListener('input',syncPrivateFields);$('#private-job').addEventListener('input',syncPrivateFields);cvInit();}
   if(view==='data'&&!sample)$('#backup-file').addEventListener('change',restore);
 }
 function go(v){if(view==='private'){if(v==='private')return;if(!leavePrivate())return;}view=v;render();$('#main').focus();window.scrollTo(0,0);}
@@ -161,6 +162,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(a==='add')openEditor(null);else if(a.startsWith('edit:'))openEditor(a.slice(5));else if(a.startsWith('delete:')){if(confirm('Delete this opportunity?')){mutating=true;try{await persist({version:1,records:data.records.filter(r=>r.id!==a.slice(7))});render();announce('Opportunity deleted.');}finally{mutating=false;}}}
   else if(a==='clear-private'){if(view==='private'&&(!privateHasInput()||confirm('Clear this unsaved private draft?'))){clearPrivate();$('#private-profile')?.focus();}}
   else if(a==='export-private')exportPrivateDraft();
+  else if(a.startsWith('cv-'))cvAction(a);
   else if(a==='export'){mutating=true;try{await exportBackup();}finally{mutating=false;}}
   else if(a==='restore'){if(sample)throw Error('Exit example mode first.');$('#backup-file').click();}
 }catch(err){announce(err.message);}});
