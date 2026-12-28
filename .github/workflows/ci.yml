@@ -20,4 +20,5 @@ jobs:
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: python smoke-test.py
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       - run: command -v pdftotext && python research/test-cv-template-probe.py

@@ -72,16 +72,19 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
             page.pdf(path=str(path),prefer_css_page_size=True,print_background=False,display_header_footer=False)
             got=extract(path)
-            assert norm(got)==norm('\n'.join(want)), 'PDF text/order differs'
+            assert norm(got)==norm('\n'.join(want)), 'PDF text/order differs: '+repr(next(((x,y) for x,y in zip(norm('\n'.join(want)).split(),norm(got).split()) if x!=y),('length mismatch',len(norm(got)))))
             pages_by_case[key]=inspect_boxes(path)
             counts[d['variant']]+=1
             fields_exact+=n
         except Exception as e:
             failures.append({'case':key,'failure':str(e)})
-    # Negative controls verify the exact-text/order check fails image-only and swapped content.
+    # Negative controls use fresh documents so the template CSP cannot block the image fixture.
+    page.close()
+    page=ctx.new_page()
     page.set_content('<html><body><p>Identity Fixture</p><p>Critical role evidence</p></body></html>')
     png=base64.b64encode(page.screenshot()).decode('ascii')
     page.set_content('<html><body><img alt="" src="data:image/png;base64,'+png+'"></body></html>')
+    assert page.locator('img').evaluate('(el)=>el.complete && el.naturalWidth>0')
     img=Path(tmp)/'image-only.pdf';page.pdf(path=str(img))
     assert norm(extract(img))!=norm('Identity Fixture Critical role evidence')
     page.set_content('<html><body><p>Critical role evidence</p><p>Identity Fixture</p></body></html>')
