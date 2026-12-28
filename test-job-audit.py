@@ -381,8 +381,7 @@ class JobReviewAudit(unittest.TestCase):
         self.row(1).get_by_label('Your assessment').select_option('confirm')
         self.row(1).get_by_label('Next action').select_option('eligibility')
         self.row(1).get_by_label('Development plan choice').select_option('dismiss')
-        # Changing the second requirement clears prior plan choices, so reconfirm.
-        self.row(0).get_by_label('Development plan choice').select_option('include')
+        self.assertEqual(self.row(0).get_by_label('Development plan choice').input_value(),'include')
         self.review.get_by_role('button',name='Show development plan').click()
         plan=self.review.locator('#job-plan').inner_text()
         self.assertIn('Clarify existing experience',plan);self.assertIn('CRM experience',plan)
@@ -581,5 +580,124 @@ class JobReviewAudit(unittest.TestCase):
         self.assertEqual(self.page.evaluate('window.s6RenderCount'),2)
         self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'documented')
 
+
+    def review_text(self,text):
+        self.field.fill('Required qualifications:\n- '+text)
+        self.accept_dialogs=True
+        self.review.get_by_role('button',name='Review job text').click()
+
+    def test_pr19_p04(self):
+        for status,requirement,allowed in [
+            ('in-progress','Completed Diploma in Bookkeeping.',False),
+            ('in-progress','Completed diploma or ongoing study accepted.',True),
+            ('completed','Completed Diploma in Bookkeeping.',True)]:
+            self.builder.get_by_role('button',name='Back',exact=True).click()
+            edu=self.builder.locator('[data-cv-record="cv3"]')
+            edu.get_by_label('Qualification or course title').fill('Diploma in Bookkeeping')
+            edu.get_by_label('Status',exact=True).select_option(status)
+            edu.get_by_role('checkbox').check()
+            self.builder.get_by_role('button',name='Next',exact=True).click()
+            self.page.get_by_label('I checked the preview and approve the content for export.').check()
+            self.review_text(requirement)
+            self.row().get_by_label('Confirmed CV evidence').select_option('cv3')
+            self.row().get_by_label('Your assessment').select_option('documented')
+            if allowed:
+                self.assert_export_matches('Demonstrated evidence')
+            else:
+                self.assert_blocked('In-progress study alone')
+
+    def assert_blocked(self,message):
+        self.accept_dialogs=False
+        for action in ('report','download','plan'):
+            self.dialogs.clear()
+            self.review.locator(f'[data-job-action="{action}"]').click()
+            self.assertIn(message,self.review.locator('#job-error').inner_text())
+            self.assertFalse(self.dialogs)
+            self.assertEqual(self.review.locator('#job-report').text_content(),'')
+
+    def test_pr19_incompatible_actions(self):
+        self.review_text('Work authorization required.')
+        self.row().get_by_label('Your assessment').select_option('missing')
+        for action,message in [('develop','short course cannot establish'),('complete','in-progress education')]:
+            self.row().get_by_label('Next action').select_option(action)
+            for choice in ('undecided','dismiss','include'):
+                self.row().get_by_label('Development plan choice').select_option(choice)
+                self.assert_blocked(message)
+
+    def assert_export_matches(self,expected):
+        self.review.locator('[data-job-action="report"]').click()
+        shown=self.review.locator('#job-report').text_content()
+        self.assertIn(expected,shown)
+        self.accept_dialogs=True
+        with self.page.expect_download() as d:
+            self.review.locator('[data-job-action="download"]').click()
+        self.assertEqual(Path(d.value.path()).read_text(),shown)
+        d.value.delete()
+
+    def select_study(self):
+        self.row().get_by_label('Your assessment').select_option('missing')
+        self.review.locator('#job-gap').select_option(index=1)
+        self.review.locator('#job-topic').select_option('data')
+        self.review.locator('#job-gap-confirm').check()
+        self.review.locator('[data-job-action="learn"]').click()
+        self.review.locator('[data-job-action="choose-course"]').first.click()
+        self.assert_export_matches('Selected study')
+
+    def test_pr19_repeat_search(self):
+        self.select_study()
+        self.review.locator('[data-job-action="learn"]').click()
+        self.assertEqual(self.review.locator('#job-report').text_content(),'')
+        self.assertIn('cleared',self.review.locator('#job-status').inner_text())
+        self.assert_export_matches('CRM experience')
+        self.assertNotIn('Selected study',self.review.locator('#job-report').inner_text())
+        self.select_study()
+        self.review.locator('#job-country').select_option('EU')
+        self.assertEqual(self.review.locator('#job-report').text_content(),'')
+        self.assert_export_matches('CRM experience')
+        self.assertNotIn('Selected study',self.review.locator('#job-report').inner_text())
+
+    def test_pr19_keyboard_removal(self):
+        self.select_study()
+        remove=self.review.locator('[data-job-action="dismiss-course"]')
+        remove.focus()
+        self.page.keyboard.press('Enter')
+        self.assertTrue(self.page.locator('[data-job-action="learn"]').evaluate('e=>e===document.activeElement'))
+        self.assertIn('removed',self.review.locator('#job-status').inner_text())
+        self.assertEqual(self.review.locator('#job-report').text_content(),'')
+        self.assert_export_matches('CRM experience')
+        self.assertNotIn('Selected study',self.review.locator('#job-report').inner_text())
+
+    def test_pr19_expired_export(self):
+        self.select_study()
+        self.page.clock.set_fixed_time('2027-04-01T12:00:00Z')
+        self.dialogs.clear()
+        self.review.locator('[data-job-action="download"]').click()
+        self.assertFalse(self.dialogs)
+        self.assertTrue(self.page.locator('[data-job-action="learn"]').evaluate('e=>e===document.activeElement'))
+        self.assertIn('fresh review',self.review.locator('#job-error').inner_text())
+        self.assertEqual(self.review.locator('#job-report').text_content(),'')
+        self.assert_export_matches('CRM experience')
+        self.assertNotIn('Selected study',self.review.locator('#job-report').inner_text())
+
+    def test_pr19_hint_controls(self):
+        self.review_text('CRM.\n- microCRM.\n- No CRM experience needed.')
+        self.assertEqual(self.row(0).locator('[data-suggestion-id="cv1"]').count(),1,'literal hint missing')
+        self.assertEqual(self.row(0).locator('[data-suggestion-id="cv2"]').count(),1,'abbreviation hint missing')
+        self.assertEqual(self.row(1).locator('[data-suggestion-id]').count(),0)
+        self.assertEqual(self.row(2).get_by_label('Priority').input_value(),'unclear')
+        for i in range(3):
+            self.assertEqual(self.row(i).get_by_label('Your assessment').input_value(),'unreviewed')
+            self.assertEqual(self.row(i).locator('[data-selected-for] li').count(),0)
+
+    def test_pr19_preserve_unrelated_plan(self):
+        for i,action in enumerate(['clarify','eligibility']):
+            self.row(i).get_by_label('Your assessment').select_option('confirm')
+            self.row(i).get_by_label('Next action').select_option(action)
+            self.row(i).get_by_label('Development plan choice').select_option('include')
+        self.row(1).get_by_label('Next action').select_option('employer')
+        self.assertEqual(self.row(0).get_by_label('Development plan choice').input_value(),'include')
+        self.assertEqual(self.row(1).get_by_label('Development plan choice').input_value(),'undecided')
+        self.assertIn('reset',self.review.locator('#job-status').inner_text())
+        self.assert_export_matches('Immediate CV or evidence improvements')
 
 if __name__=='__main__': unittest.main()

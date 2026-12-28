@@ -48,3 +48,17 @@ jobs:
             fi
             grep -F "AssertionError: Lifecycle clearing failed: ${event}" /tmp/private-mutation.log
           done
+      - name: Confirm the evidence oracle detects disabled suggestions
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe=$(mktemp -d)
+          git archive HEAD | tar -x -C "$probe"
+          cd "$probe"
+          sed -i 's/const matches=jobReviewState.facts.map/const matches=[].map/' job-ui.js
+          python build.py
+          if python test-evidence-oracle.py > mutation.log 2>&1; then
+            echo "Missing suggestions were not detected"
+            exit 1
+          fi
+          grep -F 'AssertionError: event project suggestion missing' mutation.log

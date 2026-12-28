@@ -103,6 +103,12 @@ try:
                 assert row.get_by_label('Your assessment').input_value() == 'unreviewed', criterion['id']
                 expected_refs = [refs[ref] for ref in criterion['evidenceRefs']]
                 suggested = set(row.locator('[data-suggestion-id]').evaluate_all('(els)=>els.map(e=>e.dataset.suggestionId)'))
+                # Check discovery before injecting the oracle's associations or answers.
+                if criterion['id'] == 'J01.criterion.1':
+                    assert refs['P01.project.1'] in suggested, 'event project suggestion missing'
+                if criterion['id'] == 'J01.criterion.2':
+                    # Overlapping "event" wording does not establish paid employment.
+                    assert row.locator('[data-selected-for] li').count() == 0
                 if criterion['expectedStatus'] in ('documented', 'transferable'):
                     counts['positive_cases'] += 1
                     counts['positive_refs'] += len(expected_refs)

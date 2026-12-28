@@ -10,8 +10,8 @@ const jobNotes={conditional:'Conditional wording: confirm when the condition app
 function jobClear(){jobReviewState=null;jobRender();}
 // Retain a prior review in memory, but never display or export it while its
 // source inputs differ. Exact restoration makes the existing review usable again.
-function jobInvalidate(){if(jobReviewState){const suspended=!jobInputsMatch();if(suspended===jobReviewState.suspended)return;if(suspended)jobDiscardDevelopment(true);jobReviewState.suspended=suspended;jobRender();}}
-function jobSuspend(){if(jobReviewState){jobDiscardDevelopment(true);jobReviewState.suspended=true;jobRender();}}
+function jobInvalidate(){if(jobReviewState){const suspended=!jobInputsMatch();if(suspended===jobReviewState.suspended)return;if(suspended)jobDiscardDevelopment();jobReviewState.suspended=suspended;jobRender();}}
+function jobSuspend(){if(jobReviewState){jobDiscardDevelopment();jobReviewState.suspended=true;jobRender();}}
 function jobRender(){
   const root=$('#job-review');if(!root)return;
   const sources=W.screeningRegistry(today()),checkedDates=[...new Set(sources.map(x=>x.checked))];
@@ -67,18 +67,34 @@ function jobEvidenceMarkup(row,index){
     return fact?'<li>'+esc(fact.text)+' <label>Role of selected entry '+(i+1)+'<select data-job-row="'+index+'" data-job-evidence-role="'+esc(id)+'">'+Object.entries(jobEvidenceRoles).map(([v,l])=>cvOption(v,l,row.evidenceRoles[id]||'unclassified')).join('')+'</select></label> <button type="button" class="secondary" data-job-action="remove-evidence" data-job-index="'+index+'" data-evidence-index="'+i+'">Remove evidence '+(i+1)+' from requirement '+(index+1)+'</button></li>':'';
   }).join('');
 }
-function jobDiscardDevelopment(resetChoices){
-  if(jobReviewState){jobReviewState.course=null;if(resetChoices)jobReviewState.rows.forEach(r=>{r.plan='undecided';});}
-  $('#job-plan')?.replaceChildren();$('#job-learning')?.replaceChildren();
-  if(resetChoices)$('#job-review')?.querySelectorAll('[data-job-field="plan"]').forEach(el=>{el.value='undecided';});
+function jobClearCourse(){
+  if(jobReviewState)jobReviewState.course=null;
+  for(const id of ['#job-plan','#job-report','#job-learning'])$(id)?.replaceChildren();
+}
+function jobStudyFeedback(message){
+  jobStatus(message);
+  $('#job-review [data-job-action="learn"]')?.focus();
+}
+function jobDiscardDevelopment(changedRow=null){
+  const hadCourse=Boolean(jobReviewState?.course);
+  jobClearCourse();
+  if(!jobReviewState)return;
+  let reset=false;
+  jobReviewState.rows.forEach((row,index)=>{
+    if((changedRow&&row!==changedRow)||row.plan==='undecided')return;
+    row.plan='undecided';reset=true;
+    const select=$('#job-review')?.querySelector('[data-job-row="'+index+'"][data-job-field="plan"]');
+    if(select)select.value='undecided';
+  });
+  if(reset||hadCourse)jobStatus('Affected plan choices or study selection reset. Review your plan.');
 }
 function jobResetAssessment(row,index){
-  jobDiscardDevelopment(true);row.status='unreviewed';row.action='auto';row.noteNeedsReview=Boolean(row.note.trim());
+  jobDiscardDevelopment(row);row.status='unreviewed';row.action='auto';row.noteNeedsReview=Boolean(row.note.trim());
   const root=$('#job-review');
   const status=root.querySelector('[data-job-row="'+index+'"][data-job-field="status"]');if(status)status.value='unreviewed';
   const action=root.querySelector('[data-job-row="'+index+'"][data-job-field="action"]');if(action)action.value='auto';
   const noteReview=root.querySelector('[data-note-review-for="'+index+'"]');if(noteReview)noteReview.innerHTML=jobNoteReviewMarkup(row,index);
-  $('#job-report')?.replaceChildren();jobUpdateGaps();jobStatus('Assessment reset. Review it again after changing the requirement or evidence.');
+  $('#job-report')?.replaceChildren();jobUpdateGaps();jobStatus('Assessment reset. Review this requirement and its plan choice again.');
 }
 function jobNewRow(row){return {...row,status:'unreviewed',evidence:'',evidenceIds:[],evidenceRoles:Object.create(null),note:'',noteNeedsReview:false,action:'auto',plan:'undecided'};}
 function jobInputsMatch(){
@@ -109,7 +125,18 @@ function jobAdd(){
   if(jobReviewState.rows.length>=JobModel.maxCriteria)throw Error('Review at most 80 requirements.');
   if(jobReviewState.rows.some(r=>r.start===start&&r.end===end))throw Error('That passage is already included.');
   const kind=JobModel.requirementNotes(text).includes('instruction')?'unclear':JobModel.classifyKind(text);
-  jobDiscardDevelopment(true);jobReviewState.rows.push(jobNewRow({start,end,sourceSpan:text,designation:'unclear',kind}));jobRender();$('#job-review fieldset:last-of-type')?.focus();
+  jobDiscardDevelopment();jobReviewState.rows.push(jobNewRow({start,end,sourceSpan:text,designation:'unclear',kind}));jobRender();$('#job-review fieldset:last-of-type')?.focus();
+}
+function jobValidateAction(row,facts){
+  const sourceKind=JobModel.classifyKind(row.sourceSpan);
+  const authorization=[row.kind,sourceKind].includes('work-authorization');
+  if(row.action==='develop'&&(row.kind!=='experience-or-skill'||sourceKind!=='experience-or-skill'||JobModel.requiresCompletedCredential(row.sourceSpan))){
+    throw Error('Choose an eligibility, qualification or employer clarification action for this requirement; a short course cannot establish it.');
+  }
+  if(row.action==='complete'){
+    if(!facts.some(f=>f.educationStatus==='in-progress'))throw Error('Select confirmed in-progress education before planning to complete a qualification.');
+    if(authorization)throw Error('Check work authorization with the employer instead of completing training.');
+  }
 }
 function jobReport(){
   if(!jobReviewState.rows.length)throw Error('Add at least one job requirement first.');
@@ -126,9 +153,10 @@ function jobReport(){
     if(typeof r.note!=='string'||r.note.length>500||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(r.note))throw Error('Keep explanations within 500 characters and remove unsupported control characters.');
     if(r.status==='not-applicable'&&!r.note.trim())throw Error('Explain why the requirement is not applicable before producing the report.');
     if(r.status!=='unreviewed'&&r.noteNeedsReview)throw Error('Review the previous explanation after the requirement or evidence changed, or clear it.');
+    jobValidateAction(r,facts);
     const uncertainty={unreviewed:'Not reviewed; no conclusion.',documented:'Your assessment is not independently verified.',partial:'Only part of the requirement may be supported; confirm the rest.',transferable:'Confirm whether the selected experience applies.',confirm:'The condition or evidence needs clarification.',missing:'No confirmed evidence is selected as sufficient; this does not prove absence of the skill.','not-applicable':'This is your explanation, not a verified waiver.'}[r.status];
     const automatic={unreviewed:'Review this requirement.',documented:'Check that the evidence is relevant and accurately worded.',partial:'Review which parts the evidence supports and clarify what remains uncertain.',transferable:'Confirm whether this experience applies to the role.',confirm:'Clarify the requirement or your evidence.',missing:'Decide whether to clarify, apply with existing evidence, or build the missing evidence.','not-applicable':'Verify any applicable condition with the employer.'}[r.status];
-    const eligibility=['work-authorization','credential','availability'].includes(r.kind);
+    const eligibility=['work-authorization','credential','availability'].includes(r.kind)||JobModel.classifyKind(r.sourceSpan)==='work-authorization';
     const action=r.action==='auto'&&eligibility&&['confirm','missing','partial','unreviewed'].includes(r.status)?'Check the exact condition with the employer; do not assume eligibility.':r.action==='auto'?automatic:jobActions[r.action];
     const studyWarning=(r.kind==='credential'||JobModel.classifyKind(r.sourceSpan)==='credential')&&facts.some(f=>f.educationStatus==='in-progress')?'Selected education includes in-progress study; this does not establish a completed credential.':'';
     const limitWarning=facts.some(f=>JobModel.limitingEvidence(f.text))?'Selected evidence may contain limiting or conflicting wording; check it before treating it as support.':'';
@@ -144,15 +172,10 @@ function jobPlanText(){
   const order=['Immediate CV or evidence improvements','Eligibility or employer clarification','Short-term learning','Practical evidence-building projects','Longer-term development'];
   const chosen=jobReviewState.rows.filter(r=>r.plan==='include');
   if(chosen.some(r=>r.status==='unreviewed'||r.action==='auto'))throw Error('Review the requirement and choose a specific next action before adding it to the plan.');
-  for(const r of chosen){
-    const sourceKind=JobModel.classifyKind(r.sourceSpan);
-    if(r.action==='develop'&&(r.kind!=='experience-or-skill'||['work-authorization','credential','availability'].includes(sourceKind)||JobModel.requiresCompletedCredential(r.sourceSpan)))throw Error('Choose an eligibility, qualification or employer clarification action for this requirement; a short course cannot establish it.');
-    if(r.action==='complete'&&!r.evidenceIds.some(id=>jobReviewState.facts.some(f=>f.id===id&&f.educationStatus==='in-progress')))throw Error('Select confirmed in-progress education before planning to complete a qualification.');
-  }
   if(jobReviewState.course){
     const saved=jobReviewState.course,current=W.learningMatches(saved.preferences,today());
     if(current.stale||!current.courses.some(c=>c.id===saved.id&&c.url===saved.url)){
-      jobReviewState.course=null;$('#job-plan')?.replaceChildren();$('#job-report')?.replaceChildren();$('#job-learning')?.replaceChildren();throw Error('The selected study resource needs a fresh review. Choose it again after checking the catalog.');
+      jobClearCourse();jobStudyFeedback('Expired study selection removed.');throw Error('The selected study resource needs a fresh review. Choose it again after checking the catalog.');
     }
   }
   if(!chosen.length&&!jobReviewState.course)return '';
@@ -170,8 +193,10 @@ function jobLearn(){
   const originalKind=JobModel.classifyKind(row.sourceSpan);
   if(row.kind!=='experience-or-skill'||['work-authorization','credential','availability'].includes(originalKind)||JobModel.requiresCompletedCredential(row.sourceSpan))throw Error('A short course cannot establish this eligibility, availability or credential condition. Check the requirement or ask the employer.');
   const r=W.learningMatches({topic:$('#job-topic').value,language:$('#job-language').value,level:'new',country:$('#job-country').value,awardOnly:false},today());
-  const out=$('#job-learning');jobReviewState.course=null;$('#job-plan')?.replaceChildren();
-  if(r.stale){out.textContent='The catalog needs rechecking before it can recommend courses.';return;}
+  const out=$('#job-learning'),selected=jobReviewState.course;
+  jobClearCourse();
+  if(selected)jobStatus('Previous study selection and report cleared. Choose a resource again.');
+  if(r.stale){jobStudyFeedback('Study results expired.');out.textContent='The catalog needs rechecking before it can recommend courses.';return;}
   const warning='<p class="help">A course cannot replace required experience, a degree, a license or a professional credential. Your topic choice is not proof that a course satisfies this job requirement. Country eligibility is unverified.</p>';
   out.innerHTML=warning+(r.courses.length?'<ul>'+r.courses.map(c=>'<li><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+esc(c.title)+'</a> — '+(c.verification==='verified-current'?'':'Earlier review: ')+esc(c.award)+' '+esc(c.account)+' Last verified '+esc(c.checked)+'. '+(c.verification==='verified-current'?'':'Latest source check unavailable; confirm current terms. ')+' '+esc(c.assessment)+' <button type="button" class="secondary" data-job-action="choose-course" data-course-id="'+esc(c.id)+'">Select '+esc(c.title)+' for plan</button></li>').join('')+'</ul>':'<p>No confirmed free study found for these preferences. Check provider terms and eligibility.</p>');
 }
@@ -179,7 +204,7 @@ function jobChooseCourse(id){
   const index=$('#job-gap').value,row=jobReviewState.rows[Number(index)];
   if(index===''||!row||!['missing','partial','transferable','confirm'].includes(row.status)||!$('#job-gap-confirm').checked)throw Error('Choose and confirm the learning need again.');
   const r=W.learningMatches({topic:$('#job-topic').value,language:$('#job-language').value,level:'new',country:$('#job-country').value,awardOnly:false},today());
-  const course=r.courses.find(c=>c.id===id);if(!course||r.stale)throw Error('That resource needs to be reviewed again.');
+  const course=r.courses.find(c=>c.id===id);if(!course||r.stale){jobClearCourse();jobStudyFeedback('Expired study results removed.');throw Error('That resource needs to be reviewed again.');}
   if(row.kind!=='experience-or-skill'||['work-authorization','credential','availability'].includes(JobModel.classifyKind(row.sourceSpan))||JobModel.requiresCompletedCredential(row.sourceSpan))throw Error('A course cannot establish this condition.');
   jobReviewState.course={id:course.id,title:course.title,url:course.url,sourceSpan:row.sourceSpan,preferences:{topic:$('#job-topic').value,language:$('#job-language').value,level:'new',country:$('#job-country').value,awardOnly:false}};$('#job-plan')?.replaceChildren();$('#job-report')?.replaceChildren();
   $('#job-selected-course')?.remove();$('#job-learning').insertAdjacentHTML('beforeend','<p id="job-selected-course" role="status">Selected for your plan: '+esc(course.title)+'. <button type="button" class="secondary" data-job-action="dismiss-course">Remove selected resource</button></p>');
@@ -190,16 +215,15 @@ function jobInit(){
   root.addEventListener('input',e=>{
     const el=e.target;if(!jobFresh()||!el.matches('[data-job-row][data-job-field="note"]'))return;
     const row=jobReviewState.rows[Number(el.dataset.jobRow)];if(!row)return;
-    jobDiscardDevelopment(true);row.note=el.value;
+    jobDiscardDevelopment(row);row.note=el.value;
     if(!row.note.trim()){row.noteNeedsReview=false;root.querySelector('[data-note-review-for="'+el.dataset.jobRow+'"]')?.replaceChildren();}
-    $('#job-report')?.replaceChildren();
   });
   root.addEventListener('change',e=>{
     const el=e.target;if(!jobFresh())return;
     if(['job-gap','job-topic','job-language','job-country','job-gap-confirm'].includes(el.id)){
       const hadPlan=Boolean(jobReviewState.course||jobReviewState.rows.some(r=>r.plan==='include'));
       if(el.id==='job-gap'||el.id==='job-topic')$('#job-gap-confirm').checked=false;
-      jobDiscardDevelopment(true);$('#job-report')?.replaceChildren();if(hadPlan)jobStatus('Learning choices and the development plan were cleared after preferences changed.');return;
+      jobDiscardDevelopment();if(hadPlan)jobStatus('Learning choices and the development plan were cleared after preferences changed.');return;
     }
     if(el.matches('[data-job-evidence-role]')){
       const index=Number(el.dataset.jobRow),row=jobReviewState.rows[index],id=el.dataset.jobEvidenceRole;
@@ -208,7 +232,7 @@ function jobInit(){
     }
     if(!el.matches('[data-job-row][data-job-field]'))return;
     const row=jobReviewState.rows[Number(el.dataset.jobRow)],field=el.dataset.jobField;
-    if(row&&field==='note-reviewed'&&el.type==='checkbox'){jobDiscardDevelopment(true);row.noteNeedsReview=!el.checked;$('#job-report')?.replaceChildren();return;}
+    if(row&&field==='note-reviewed'&&el.type==='checkbox'){jobDiscardDevelopment(row);row.noteNeedsReview=!el.checked;return;}
     if(!row||!['designation','kind','status','evidence','action','plan'].includes(field))return;
     if(field==='plan'){if(!['undecided','include','dismiss'].includes(el.value))return;row.plan=el.value;$('#job-plan')?.replaceChildren();$('#job-report')?.replaceChildren();return;}
     if(field==='designation'&&!Object.hasOwn(jobPriorities,el.value))return;
@@ -226,10 +250,13 @@ function jobInit(){
     }
     if((field==='designation'||field==='kind')&&row[field]!==el.value){
       const index=Number(el.dataset.jobRow);row[field]=el.value;jobResetAssessment(row,index);
-      if(field==='kind'){jobRender();jobStatus('Assessment reset. Review it again after changing the requirement or evidence.');root.querySelector('[data-job-row="'+index+'"][data-job-field="kind"]')?.focus();}
+      if(field==='kind'){jobRender();jobStatus('Assessment reset. Review this requirement and its plan choice again.');root.querySelector('[data-job-row="'+index+'"][data-job-field="kind"]')?.focus();}
       return;
     }
-    if(row[field]!==el.value)jobDiscardDevelopment(true);row[field]=el.value;$('#job-report').replaceChildren();if(field==='status')jobUpdateGaps();
+    if(row[field]===el.value)return;
+    jobDiscardDevelopment(row);
+    row[field]=el.value;
+    if(field==='status')jobUpdateGaps();
   });
   root.addEventListener('click',e=>{
     const link=e.target.closest('#job-learning a');
@@ -238,7 +265,7 @@ function jobInit(){
         if(!jobFresh()||!$('#job-gap-confirm')?.checked)throw Error('The learning selection needs a fresh review.');
         const r=W.learningMatches({topic:$('#job-topic').value,language:$('#job-language').value,level:'new',country:$('#job-country').value,awardOnly:false},today());
         if(r.stale||!r.courses.some(c=>c.url===link.href))throw Error('This resource needs a fresh review before opening.');
-      }catch(err){e.preventDefault();jobDiscardDevelopment(true);jobError(err.message);}return;
+      }catch(err){e.preventDefault();jobClearCourse();jobStudyFeedback('Study results removed.');jobError(err.message);}return;
     }
     const button=e.target.closest('[data-job-action]'),action=button?.dataset.jobAction;if(!action)return;
     try{
@@ -250,16 +277,16 @@ function jobInit(){
         const index=Number(button.dataset.jobIndex),evidenceIndex=Number(button.dataset.evidenceIndex),row=jobReviewState.rows[index];
         if(!Number.isInteger(index)||!row||!Number.isInteger(evidenceIndex)||evidenceIndex<0||evidenceIndex>=row.evidenceIds.length)throw Error('Evidence entry not found.');
         const removed=row.evidenceIds.splice(evidenceIndex,1)[0];delete row.evidenceRoles[removed];if(row.evidence===removed)row.evidence='';
-        jobResetAssessment(row,index);jobRender();jobStatus('Assessment reset. Review it again after changing the requirement or evidence.');root.querySelector('[data-job-row="'+index+'"][data-job-field="evidence"]')?.focus();return;
+        jobResetAssessment(row,index);jobRender();jobStatus('Assessment reset. Review this requirement and its plan choice again.');root.querySelector('[data-job-row="'+index+'"][data-job-field="evidence"]')?.focus();return;
       }
       if(action==='remove'){
         const index=Number(button.dataset.jobIndex);
         if(!Number.isInteger(index)||index<0||index>=jobReviewState.rows.length)throw Error('Requirement not found.');
-        jobDiscardDevelopment(true);jobReviewState.rows.splice(index,1);jobRender();(root.querySelectorAll('fieldset')[Math.min(index,jobReviewState.rows.length-1)]||root.querySelector('[data-job-action="analyze"]'))?.focus();return;
+        jobDiscardDevelopment();jobReviewState.rows.splice(index,1);jobRender();(root.querySelectorAll('fieldset')[Math.min(index,jobReviewState.rows.length-1)]||root.querySelector('[data-job-action="analyze"]'))?.focus();return;
       }
       if(action==='learn'){jobLearn();return;}
       if(action==='choose-course'){jobChooseCourse(button.dataset.courseId);return;}
-      if(action==='dismiss-course'){jobReviewState.course=null;$('#job-plan')?.replaceChildren();$('#job-report')?.replaceChildren();jobLearn();return;}
+      if(action==='dismiss-course'){jobLearn();jobStudyFeedback('Selected study removed.');return;}
       if(action==='plan'){jobReport();const plan=jobPlanText();if(!plan)throw Error('Choose an action or select a study resource for your plan.');$('#job-plan').textContent=plan;$('#job-plan').style.whiteSpace='pre-wrap';return;}
       if(action==='report'||action==='download'){
         const report=jobReport();

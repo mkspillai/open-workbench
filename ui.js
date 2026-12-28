@@ -153,10 +153,15 @@ function render(){document.querySelectorAll('[data-view]').forEach(b=>{const a=b
   if(view==='data'&&!sample)$('#backup-file').addEventListener('change',restore);
 }
 function go(v){if(view==='private'){if(v==='private')return;if(!leavePrivate())return;}view=v;render();$('#main').focus();window.scrollTo(0,0);}
+function resetTrackerEditor(){
+  $('#record-form').reset();
+  $('#record-error').textContent='';
+  editing=null;
+}
 function openEditor(id){if(!['dashboard','tracker'].includes(view)){announce('Open the application tracker to edit a record.');return;}if(sample){announce('Exit example mode to add a real opportunity.');return;}if(storageState!=='ready'){announce('Saved records are unavailable. Review the storage warning before editing.');return;}if(!requestTrackerSaving())return;editing=id;const r=id?data.records.find(x=>x.id===id):null;if(id&&!r)return;const f=$('#record-form');f.reset();$('#stage-select').innerHTML=W.stages.map(s=>'<option>'+s+'</option>').join('');if(r)for(const k of ['title','company','type','stage','followup','source','notes'])f.elements[k].value=r[k];$('#editor-title').textContent=id?'Edit opportunity':'Save opportunity';$('#record-error').textContent='';$('#editor').showModal();}
-$('#record-form').addEventListener('submit',async e=>{e.preventDefault();if(!['dashboard','tracker'].includes(view)){announce('Open the application tracker to edit a record.');return;}if(mutating)return;mutating=true;try{const x=Object.fromEntries(new FormData(e.target));x.id=editing||crypto.randomUUID();const r=W.record(x);await persist({version:1,records:editing?data.records.map(q=>q.id===editing?r:q):[...data.records,r]});$('#editor').close();go('tracker');announce('Opportunity saved.');}catch(err){$('#record-error').textContent=err.message;}finally{mutating=false;}});
-$('#cancel-editor').addEventListener('click',()=>{if(!mutating)$('#editor').close();});
-$('#editor').addEventListener('cancel',e=>{if(mutating)e.preventDefault();});
+$('#record-form').addEventListener('submit',async e=>{e.preventDefault();if(!['dashboard','tracker'].includes(view)){announce('Open the application tracker to edit a record.');return;}if(mutating)return;mutating=true;try{const x=Object.fromEntries(new FormData(e.target));x.id=editing||crypto.randomUUID();const r=W.record(x);await persist({version:1,records:editing?data.records.map(q=>q.id===editing?r:q):[...data.records,r]});$('#editor').close();resetTrackerEditor();go('tracker');announce('Opportunity saved.');}catch(err){$('#record-error').textContent=err.message;}finally{mutating=false;}});
+$('#cancel-editor').addEventListener('click',()=>{if(!mutating){$('#editor').close();resetTrackerEditor();}});
+$('#editor').addEventListener('cancel',e=>{if(mutating)e.preventDefault();else resetTrackerEditor();});
 function download(snapshot){const blob=new Blob([W.backupJSON(snapshot)],{type:'application/json'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='open-workbench-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
 function downloadOriginalTracker(raw){
   if(!W.wellFormedText(raw))throw Error('Original tracker data contains unsupported Unicode; no file was exported. Keep the browser data and seek help before replacing it.');
@@ -210,7 +215,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     if(storageState!=='ready')throw Error('Tracker records are unavailable; no records were changed.');
     if(!data.records.length){announce('There are no tracker records to clear.');return;}
     if(!confirm('Delete all tracker records from this browser? Export a backup first if needed. Downloaded files are not removed.'))return;
-    mutating=true;try{await persist({version:1,records:[]},rawAtLoad,{confirmedClear:true});render();announce('Tracker records cleared from this browser.');}finally{mutating=false;}
+    mutating=true;try{await persist({version:1,records:[]},rawAtLoad,{confirmedClear:true});filters={query:'',stage:'all',type:'all'};resetTrackerEditor();render();announce('Tracker records cleared from this browser.');}finally{mutating=false;}
   }
   else if(a==='export-private')exportPrivateDraft();
   else if(a.startsWith('cv-'))cvAction(a);

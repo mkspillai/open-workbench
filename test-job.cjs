@@ -114,7 +114,12 @@ test('conditional and alternative requirements remain attributable and conservat
 });
 
 test('completed credential detection does not equate enrollment with completion',()=>{
-  assert.equal(J.requiresCompletedCredential('Completed certification required.'),true);
+  for(const term of ['certification','certificate','diploma','degree','license','credential']){
+    const span='Completed '+term+' required.';
+    assert.equal(J.classifyKind(span),'credential');
+    assert.equal(J.requiresCompletedCredential(span),true);
+  }
+  assert.equal(J.requiresCompletedCredential('Completed Diploma or ongoing study accepted.'),false);
   assert.equal(J.requiresCompletedCredential('Certificación completada.'),true);
   assert.equal(J.requiresCompletedCredential('Currently enrolled in a degree program.'),false);
   assert.equal(J.requiresCompletedCredential('Experience with certified software.'),false);

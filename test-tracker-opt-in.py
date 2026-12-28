@@ -96,4 +96,40 @@ class TrackerOptIn(unittest.TestCase):
         self.assertEqual(self.raw(),corrupt)
 
 
+    def test_pr19_tracker_clear(self):
+        self.accept=True
+        self.page.evaluate("v=>localStorage.setItem('open-workbench.v1',JSON.stringify(v))",RECORD)
+        self.page.reload()
+        def click(name):self.page.get_by_role('button',name=name,exact=True).click()
+        click('Application tracker')
+        self.page.locator('#search').fill('Existing')
+        self.page.locator('#filter-stage').select_option('Saved')
+        self.page.locator('#filter-type').select_option('job')
+        click('Edit')
+        self.page.get_by_label('Opportunity title').fill('Unsaved draft')
+        self.page.evaluate("localStorage.setItem('open-workbench.v1','{}')")
+        click('Save opportunity')
+        self.page.wait_for_function("document.querySelector('#record-error').textContent.includes('changed in another tab')")
+        self.assertEqual(self.page.get_by_label('Opportunity title').input_value(),'Unsaved draft')
+        self.page.locator('#cancel-editor').click()
+        click('Data & privacy')
+        click('Clear tracker records')
+        self.page.get_by_text('changed in another tab',exact=False).filter(visible=True).first.wait_for()
+        self.assertEqual(self.raw(),'{}')
+        click('Application tracker')
+        self.assertEqual(self.page.locator('#search').input_value(),'Existing')
+        self.page.evaluate("v=>localStorage.setItem('open-workbench.v1',JSON.stringify(v))",RECORD)
+        click('Data & privacy')
+        click('Clear tracker records')
+        self.page.get_by_text('Tracker records cleared from this browser.').wait_for()
+        self.assertEqual(json.loads(self.raw())['records'],[])
+        click('Application tracker')
+        self.assertEqual(self.page.locator('#search').input_value(),'')
+        for field in ['stage','type']:
+            self.assertEqual(self.page.locator('#filter-'+field).input_value(),'all')
+        self.assertEqual(self.page.locator('#record-error').text_content(),'')
+        self.assertIsNone(self.page.evaluate('editing'))
+        for name in ['title','company','notes']:
+            self.assertEqual(self.page.locator('#record-form [name='+name+']').input_value(),'')
+
 if __name__=='__main__':unittest.main()

@@ -55,10 +55,11 @@ const JobModel=(()=>{
     const x=fold(s);
     return /\b(?:not required|not necessary|not mandatory|not essential|not needed|not a requirement|must not|no es obligatori[oa]|no es necesari[oa]|no se requiere)\b/.test(x)||/\bno\b[^.\n]{0,80}\b(?:required|necessary|needed)\b/.test(x)||/\bsin\b[^.\n]{0,80}\b(?:requerid[oa]|necesari[oa]|obligatori[oa])\b/.test(x);
   }
+  const credentialTerms=/\b(?:licen[cs]e|licensed|certification|certified|degree|certificate|diploma|credential|licencia|certificacion|certificado|titulo|acreditacion)\b/;
   function requiresCompletedCredential(s){
     if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded job text.');
     const x=fold(s);
-    return !negatedRequirement(s)&&!requirementNotes(s).includes('alternative')&&/\b(?:completed|complete|earned|completad[oa]|obtenid[oa])\b/.test(x)&&/\b(?:certification|certificate|credential|degree|licen[cs]e|certificacion|certificado|titulo|licencia)\b/.test(x);
+    return !negatedRequirement(s)&&!requirementNotes(s).includes('alternative')&&/\b(?:completed|complete|earned|completad[oa]|obtenid[oa])\b/.test(x)&&credentialTerms.test(x);
   }
   function limitingEvidence(s){
     if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded evidence text.');
@@ -87,7 +88,7 @@ const JobModel=(()=>{
   function kind(s){
     const x=fold(s);
     if(/\b(?:work authori[sz]ation|right to work|visa sponsorship|authorized to work|eligible to work|autorizacion (?:vigente )?para trabajar|permiso de trabajo|patrocinio (?:de )?visa)\b/.test(x))return 'work-authorization';
-    if(/\b(?:licen[cs]e|licensed|certification|certified|degree|diploma|credential|licencia|certificacion|certificado|titulo|diploma|acreditacion)\b/.test(x))return 'credential';
+    if(credentialTerms.test(x))return 'credential';
     if(/\b(?:availability|available|weekends?|travel|hours per week|night shift|disponibilidad|horario|viajes|turno|horas semanales)\b/.test(x))return 'availability';
     return 'experience-or-skill';
   }
