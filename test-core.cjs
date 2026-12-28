@@ -83,3 +83,19 @@ test('duration and ordering use the verified course language; canonical links',(
  assert.equal(learn({topic:'data'}).courses[0].url,'https://learn.microsoft.com/en-us/training/paths/data-analytics-microsoft/');
  assert.equal(learn({language:'es',country:'CR'}).regional[0].url,'https://www.ina.ac.cr/BusquedaCursos/SitePages/Inicio.aspx');
 });
+
+test('private session is isolated, preserves literal text, and clears',()=>{
+ const a=W.createPrivateSession(),b=W.createPrivateSession();
+ assert.deepEqual(a.counts(),{profile:0,job:0});assert.throws(()=>a.exportText());
+ a.replaceDraft('CV-Álvarez <img src="https://example.invalid">','Job-ñ');
+ assert.equal(a.counts().job,5);assert.equal(b.hasText(),false);
+ assert.equal(a.exportText(),'Open Workbench - local draft (not a completed CV)\n\nProfile notes\nCV-Álvarez <img src="https://example.invalid">\n\nJob text\nJob-ñ\n');
+ a.clear();assert.deepEqual(a.counts(),{profile:0,job:0});assert.throws(()=>a.exportText());assert.equal(b.hasText(),false);
+});
+test('private session validates both bounded fields atomically',()=>{
+ const a=W.createPrivateSession();a.replaceDraft('safe','text');
+ assert.throws(()=>a.replaceDraft('changed','x'.repeat(W.privateTextLimit+1)));
+ assert.throws(()=>a.replaceDraft(null,'text'));
+ assert.deepEqual(a.counts(),{profile:4,job:4});
+ a.replaceDraft('x'.repeat(W.privateTextLimit),'');assert.equal(a.counts().profile,W.privateTextLimit);
+});

@@ -9,7 +9,8 @@ class Security(unittest.TestCase):
         directives=dict(x.strip().split(maxsplit=1) for x in policy.split(';') if x.strip())
         expected={"'sha256-"+base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()+"'" for _,s in scripts}
         self.assertEqual(set(directives['script-src'].split()),expected)
-        for field in ('default-src','connect-src','script-src-attr','object-src','base-uri','form-action'):
+        self.assertIn('<meta name="referrer" content="no-referrer">',html)
+        for field in ('default-src','connect-src','script-src-attr','object-src','base-uri','form-action','frame-src','worker-src'):
             self.assertEqual(directives[field],"'none'")
     def test_build_in_ascii_locale(self):
         root=Path(__file__).parent

@@ -103,6 +103,23 @@ const Workbench = (() => {
     matches.sort((a,b)=>priority(a)-priority(b)||(a.minutes??Infinity)-(b.minutes??Infinity)||a.id.localeCompare(b.id));
     return {courses:matches,regional:regionalResources.filter(c=>fresh(c)&&c.country===country&&c.language===language&&!awardOnly),stale:!fresh({checked})};
   }
-  return {currencies,stages,checks,evaluate,risks,record,validate,backupJSON,backupByteLimit,filter,metrics,learningTopics,learningMatches};
+  // This closure intentionally has no dependency on browser storage, network or DOM.
+  const privateTextLimit=16000;
+  function createPrivateSession(){
+    let profile='',job='';
+    function replaceDraft(nextProfile,nextJob){
+      if(typeof nextProfile!=='string'||typeof nextJob!=='string'||nextProfile.length>privateTextLimit||nextJob.length>privateTextLimit)throw Error('Use text within the private workspace limits.');
+      profile=nextProfile;job=nextJob;
+    }
+    function counts(){return {profile:profile.length,job:job.length};}
+    function hasText(){return profile.length>0||job.length>0;}
+    function clear(){profile='';job='';}
+    function exportText(){
+      if(!hasText())throw Error('There is no private draft to export.');
+      return 'Open Workbench - local draft (not a completed CV)\n\nProfile notes\n'+profile+'\n\nJob text\n'+job+'\n';
+    }
+    return Object.freeze({replaceDraft,counts,hasText,clear,exportText});
+  }
+  return {currencies,stages,checks,evaluate,risks,record,validate,backupJSON,backupByteLimit,filter,metrics,learningTopics,learningMatches,privateTextLimit,createPrivateSession};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Workbench;
