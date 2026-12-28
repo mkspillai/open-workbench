@@ -87,6 +87,9 @@ with sync_playwright() as p:
         first.get_by_role('heading',name='First tab').wait_for()
         second.get_by_text('Saved records changed in another tab.').wait_for()
         assert first.evaluate("JSON.parse(localStorage.getItem('open-workbench.v1')).records.map(r=>r.title)")==['First tab']
+        # Cancel the stale editor before navigating; preserve the unsaved stale-tab state.
+        second.locator("#cancel-editor").click()
+        assert not second.locator("#editor").is_visible()
         # Stale export must not download the old snapshot; reload exports current records.
         export_events=[]
         second.on('download',lambda d:export_events.append(d))
