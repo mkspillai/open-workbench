@@ -6,3 +6,5 @@
 @media print{@page{size:A4;margin:16mm 17mm}html,body{margin:0!important;padding:0!important;background:white!important;color:#172820!important}body>*:not(#cv-print){display:none!important}#cv-print{display:block!important;margin:0;padding:0;width:100%;max-width:none}.cv-document{width:100%;max-width:none}}
 
 .cv-writing-help{padding:12px;border:1px solid var(--line);border-radius:8px;margin-top:10px}.cv-writing-help summary{color:var(--green);font-weight:650;cursor:pointer}.cv-writing-help label{margin:8px 0}.cv-writing-help .help{margin:8px 0}
+
+.cv-field{display:grid;gap:6px;min-width:0}.cv-writing-help .cv-field{margin:10px 0}.cv-writing-help .cv-field label{margin:0}

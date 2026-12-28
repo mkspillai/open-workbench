@@ -16,9 +16,9 @@ function cvClear(){
 function cvOption(value,label,current){return '<option value="'+esc(value)+'"'+(value===current?' selected':'')+'>'+esc(label)+'</option>';}
 function cvInput(id,label,value,max=240,multi=false,placeholder=''){
   const attrs=' id="'+esc(id)+'" data-cv-field="'+esc(id)+'" maxlength="'+max+'"'+cvTextAttrs+(placeholder?' placeholder="'+esc(placeholder)+'"':'');
-  return '<label for="'+esc(id)+'">'+esc(label)+(multi?'<textarea'+attrs+' rows="3">'+esc(value)+'</textarea>':'<input type="text"'+attrs+' value="'+esc(value)+'">')+'</label>';
+  return '<div class="cv-field"><label for="'+esc(id)+'">'+esc(label)+'</label>'+(multi?'<textarea'+attrs+' rows="3">'+esc(value)+'</textarea>':'<input type="text"'+attrs+' value="'+esc(value)+'">')+'</div>';
 }
-function cvSelect(id,label,opts,current){return '<label for="'+esc(id)+'">'+esc(label)+'<select id="'+esc(id)+'" data-cv-field="'+esc(id)+'">'+opts.map(([v,l])=>cvOption(v,l,current)).join('')+'</select></label>';}
+function cvSelect(id,label,opts,current){return '<div class="cv-field"><label for="'+esc(id)+'">'+esc(label)+'</label><select id="'+esc(id)+'" data-cv-field="'+esc(id)+'">'+opts.map(([v,l])=>cvOption(v,l,current)).join('')+'</select></div>';}
 function cvConfirm(id,label,checked){return '<label class="cv-check"><input type="checkbox" data-cv-confirm="'+esc(id)+'"'+(checked?' checked':'')+'><span>'+esc(label)+'</span></label>';}
 function cvRow(group,r,index){
   const id=r.id,field=(k,...a)=>cvInput(id+'.'+k,...a),title=cvGroups[group]+' '+(index+1);

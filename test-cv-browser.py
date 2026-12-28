@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from threading import Thread
-import subprocess, tempfile, json, unicodedata, re, shutil, xml.etree.ElementTree as ET
+import subprocess, tempfile, json, unicodedata, re, shutil, base64, os, xml.etree.ElementTree as ET
 from collections import Counter
 
 root=Path(__file__).parent
@@ -52,6 +52,18 @@ def inspect_boxes(path):
     return len(pages)
 
 
+def visual_pages(pdf,key,page_count):
+    # Explicitly only for public synthetic fixtures; no actual user records are read.
+    if os.environ.get('CV_VISUAL_PROBE')!='1' or key not in ('P01-B','P26-C','P30-A'):return
+    prefix=pdf.with_suffix('')
+    subprocess.run(['pdftoppm','-r','72','-gray','-png',str(pdf),str(prefix)],check=True,capture_output=True)
+    pngs=sorted(prefix.parent.glob(prefix.name+'-*.png'))
+    assert len(pngs)==page_count
+    for i,image in enumerate(pngs,1):
+        raw=base64.b64encode(image.read_bytes()).decode('ascii')
+        chunks=[raw[j:j+3500] for j in range(0,len(raw),3500)]
+        for j,chunk in enumerate(chunks):
+            print(f'CV_VISUAL:{key}:{i}:{j}:{len(chunks)}:{chunk}')
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self,*_): pass
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=str(root)))
@@ -97,7 +109,9 @@ try:
         # print DOM; Chromium's PDF path then renders the same print stylesheet.
         page.evaluate("window.print=()=>{}")
         # Manual novice-style keyboard/locator path, confirmation invalidation, unsafe text.
-        click('Start from scratch')
+        builder.get_by_role('button',name='Start from scratch',exact=True).focus()
+        page.keyboard.press('Enter')
+        assert builder.get_by_role('heading',name='About your CV',exact=True).evaluate('(el)=>document.activeElement===el')
         page.get_by_label('Name (optional)',exact=True).fill('CV-CANARY-Álvarez')
         page.get_by_label('I confirm the details above; blank fields will be omitted.',exact=True).check()
         click('Next')
@@ -183,16 +197,31 @@ try:
                 page.pdf(path=str(path),prefer_css_page_size=True,print_background=False,display_header_footer=False)
                 assert norm(extract(path))==norm('\n'.join(want)),key+' PDF extraction/order mismatch'
                 pages_by_case[key]=inspect_boxes(path);counts[v]+=1;fields_exact+=n
+                visual_pages(path,key,pages_by_case[key])
                 # Explicit cleanup; standard page.pdf can dispatch afterprint already.
                 page.evaluate("window.dispatchEvent(new Event('afterprint'))")
                 assert page.locator('#cv-print').text_content()==''
                 assert storage()==before
             page.get_by_role('button',name='Clear private workspace',exact=True).click()
             assert builder.get_by_role('button',name='Start from scratch',exact=True).is_visible()
+        # Independent rendered negative controls: prove the PDF extractor detects
+        # an image-only document and a reordered text document rather than passing both.
+        control=ctx.new_page()
+        control.set_content('<html><body><p>Identity Fixture</p><p>Critical role evidence</p></body></html>')
+        png=base64.b64encode(control.screenshot()).decode('ascii')
+        control.set_content('<html><body><img alt="" src="data:image/png;base64,'+png+'"></body></html>')
+        assert control.locator('img').evaluate('(el)=>el.complete && el.naturalWidth>0')
+        img=Path(tmp)/'image-only.pdf';control.pdf(path=str(img))
+        assert norm(extract(img))!=norm('Identity Fixture Critical role evidence')
+        control.set_content('<html><body><p>Critical role evidence</p><p>Identity Fixture</p></body></html>')
+        swap=Path(tmp)/'order-swap.pdf';control.pdf(path=str(swap))
+        assert norm(extract(swap))==norm('Critical role evidence Identity Fixture')
+        assert norm(extract(swap))!=norm('Identity Fixture Critical role evidence')
+        control.close()
         assert not requests,requests
         assert not errors,errors
         assert all(pages_by_case['P30-'+v]>=2 for v in 'ABC')
-        print('CV_BROWSER_RESULT '+json.dumps({'cases':sum(counts.values()),'byVariant':dict(counts),'fieldsExpected':fields_total,'fieldsInExactPassingCases':fields_exact,'p30Pages':{k:v for k,v in pages_by_case.items() if k.startswith('P30-')},'requests':len(requests),'chromium':browser.version},ensure_ascii=False))
+        print('CV_BROWSER_RESULT '+json.dumps({'cases':sum(counts.values()),'byVariant':dict(counts),'fieldsExpected':fields_total,'fieldsInExactPassingCases':fields_exact,'p30Pages':{k:v for k,v in pages_by_case.items() if k.startswith('P30-')},'negativeControls':2,'requests':len(requests),'chromium':browser.version},ensure_ascii=False))
         assert sum(counts.values())==90
         browser.close()
 finally:

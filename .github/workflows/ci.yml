@@ -23,6 +23,8 @@ jobs:
       - run: python test-private.py
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       - run: python test-cv-browser.py
+        env:
+          CV_VISUAL_PROBE: ${{ github.ref == 'refs/heads/feat/guided-private-cv' && '1' || '0' }}
       - name: Verify lifecycle regression detects removed handlers
         shell: bash
         run: |
