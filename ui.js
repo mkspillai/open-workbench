@@ -2,6 +2,7 @@
 const W=Workbench, $=s=>document.querySelector(s), STORAGE='open-workbench.v1';
 let data={version:1,records:[]}, rawAtLoad=null, storageState='ready', view='dashboard', sample=false, editing=null, timer, mutating=false;
 let filters={query:'',stage:'all',type:'all'};
+const privateSession=W.createPrivateSession(),privateDownloads=new Set();
 const demoRecords=[{id:'demo1',title:'Reporting dashboard project',company:'Example client',type:'freelance',stage:'Saved',followup:'',notes:'Synthetic example only: confirm scope and delivery hours.',source:''},{id:'demo2',title:'Operations analyst',company:'Example employer',type:'job',stage:'Interview',followup:'',notes:'Synthetic example only: prepare questions about responsibilities.',source:''}];
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function announce(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#notice').hidden=true,5000);}
@@ -42,10 +43,10 @@ function checkPage(){return heading('Opportunity check','Work through warning si
 function checkResult(){const r=W.risks(Object.fromEntries(new FormData($('#checkform'))));const list=a=>'<ul class="checks">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';$('#check-result').innerHTML='<h2>Review summary</h2>'+
  (r.yes.length?'<div class="flag red"><strong>Pause and independently verify.</strong><p>Warning signs reported:</p>'+list(r.yes)+'Do not pay or transfer money to obtain work.</div>':r.unknown.length?'<div class="flag"><strong>More information needed.</strong> No warning signs reported yet, but you still have unanswered questions.</div>':'<div class="flag neutral"><strong>No listed warning signs reported.</strong> This does not certify that the offer is legitimate.</div>')+
  (r.unknown.length?'<h3 style="margin-top:18px">Still to verify</h3>'+list(r.unknown):'')+
- '<h3 style="margin-top:20px">Next steps</h3><ul class="checks"><li>Find the employer’s official website independently and verify the opening or recruiter through trusted contact details.</li><li>Ask for written scope, payment terms and a clear hiring process.</li><li>Do not send sensitive documents until you have verified who is requesting them.</li></ul><p class="source">Further guidance: <a href="https://consumer.ftc.gov/articles/job-scams" target="_blank" rel="noopener noreferrer">FTC job scams</a> (US consumer guidance).</p>';}
+ '<h3 style="margin-top:20px">Next steps</h3><ul class="checks"><li>Find the employer’s official website independently and verify the opening or recruiter through trusted contact details.</li><li>Ask for written scope, payment terms and a clear hiring process.</li><li>Do not send sensitive documents until you have verified who is requesting them.</li></ul><p class="source">Further guidance: <a href="https://consumer.ftc.gov/articles/job-scams" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">FTC job scams</a> (US consumer guidance).</p>';}
 function tracker(){return heading('Application tracker','Follow your job applications and freelance projects.',button('Add opportunity','add'))+'<div class="card"><div class="filterbar"><label>Search<input id="search" placeholder="Search opportunities" value="'+esc(filters.query)+'"></label><label>Stage<select id="filter-stage"><option value="all">All stages</option>'+W.stages.map(s=>'<option '+(filters.stage===s?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>Type<select id="filter-type"><option value="all">All types</option><option value="job" '+(filters.type==='job'?'selected':'')+'>Job</option><option value="freelance" '+(filters.type==='freelance'?'selected':'')+'>Freelance</option></select></label></div><div id="entries"></div></div>';}
-function entries(){const list=W.filter(recs(),filters.query,filters.stage,filters.type);$('#entries').innerHTML=list.length?list.map(r=>'<article class="entry"><div><h3>'+esc(r.title)+'</h3><p>'+esc(r.company||'Company not specified')+' · '+esc(r.type==='job'?'Job':'Freelance')+'</p><span class="pill">'+esc(r.stage)+'</span>'+(r.followup?'<span class="pill '+(r.followup<=today()&&r.stage!=='Closed'?'overdue':'')+'">Follow up '+esc(r.followup)+'</span>':'')+(r.notes?'<p>'+esc(r.notes)+'</p>':'')+(r.source?'<a href="'+esc(r.source)+'" target="_blank" rel="noopener noreferrer">Open source listing</a>':'')+'</div><div class="actions">'+(sample?'':button('Edit','edit:'+esc(r.id),'secondary')+button('Delete','delete:'+esc(r.id),'danger'))+'</div></article>').join(''):'<div class="empty"><h3>No matching opportunities</h3><p>Add a job or freelance project, or change your filters.</p></div>';}
-function privacy(){if(sample)return heading('Data & privacy','Example mode does not access your personal backup files.')+'<section class="card"><h2>Backups are unavailable in example mode</h2><p>Exit the example to export or restore your own records.</p></section>';return heading('Data & privacy','Your application history stays in this browser.')+'<div class="grid"><section class="card"><h2>Back up your records</h2><p>Download a JSON backup or restore a backup you created. Restoring replaces your current records after confirmation.</p><div class="actions">'+button('Export JSON backup','export')+button('Restore JSON backup','restore','secondary')+'</div><input id="backup-file" type="file" accept=".json,application/json" hidden></section><section class="card"><h2>Privacy limitations</h2><p>There are no accounts, cloud services or analytics. Data is stored using browser local storage, which is not encrypted. Avoid storing passwords, government IDs, banking details or private documents.</p><p>Clearing browser data or changing devices may remove access. Backups can contain your personal notes and should be kept securely.</p></section></div>';}
+function entries(){const list=W.filter(recs(),filters.query,filters.stage,filters.type);$('#entries').innerHTML=list.length?list.map(r=>'<article class="entry"><div><h3>'+esc(r.title)+'</h3><p>'+esc(r.company||'Company not specified')+' · '+esc(r.type==='job'?'Job':'Freelance')+'</p><span class="pill">'+esc(r.stage)+'</span>'+(r.followup?'<span class="pill '+(r.followup<=today()&&r.stage!=='Closed'?'overdue':'')+'">Follow up '+esc(r.followup)+'</span>':'')+(r.notes?'<p>'+esc(r.notes)+'</p>':'')+(r.source?'<a href="'+esc(r.source)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open source listing</a>':'')+'</div><div class="actions">'+(sample?'':button('Edit','edit:'+esc(r.id),'secondary')+button('Delete','delete:'+esc(r.id),'danger'))+'</div></article>').join(''):'<div class="empty"><h3>No matching opportunities</h3><p>Add a job or freelance project, or change your filters.</p></div>';}
+function privacy(){if(sample)return heading('Data & privacy','Example mode does not access your personal backup files.')+'<section class="card"><h2>Backups are unavailable in example mode</h2><p>Exit the example to export or restore your own records.</p></section>';return heading('Data & privacy','Your application history stays in this browser.')+'<div class="grid"><section class="card"><h2>Back up your records</h2><p>Download a JSON backup or restore a backup you created. Restoring replaces your current records after confirmation.</p><div class="actions">'+button('Export JSON backup','export')+button('Restore JSON backup','restore','secondary')+'</div><input id="backup-file" type="file" accept=".json,application/json" hidden></section><section class="card"><h2>Privacy limitations</h2><p>There are no accounts, cloud services or analytics. Only the optional legacy tracker uses browser local storage, which is not encrypted. The separate private workspace is session-only and is never included in tracker backups. Avoid storing passwords, government IDs, banking details or private documents.</p><p>Clearing browser data or changing devices may remove access. Backups can contain your personal notes and should be kept securely.</p></section></div>';}
 function learningPage(){return heading('Free learning advisor','Find practical, zero-cost study resources for your next career step.')+'<div class="grid"><form class="card" id="learning-form"><h2>What would you like to learn?</h2><div class="formgrid"><label class="wide">Target skill<select name="topic">'+Object.entries(W.learningTopics).map(([id,label])=>'<option value="'+id+'">'+esc(label)+'</option>').join('')+'</select></label><label>Course language<select name="language"><option value="en">English</option><option value="es">Español</option></select></label><label>Experience in this skill<select name="level"><option value="new">New to this skill</option><option value="experienced">Some experience</option></select></label><label class="wide">Country (optional)<select name="country"><option value="unspecified">Prefer not to say</option><option value="CR">Costa Rica</option><option value="IN">India</option><option value="other">Other country</option></select></label><label class="wide">Learning goal<select name="goal"><option value="study">Free study (credential optional)</option><option value="award">Free study and free completion award</option></select></label></div><p class="help" style="margin-top:16px">Your choices stay in this tab. No account, AI provider, or saved profile. This starter catalog covers selected topics and English/Spanish. External providers may ask for registration.</p><div class="actions"><button type="submit">Find free resources</button><button type="reset" class="secondary">Clear preferences</button></div></form><section class="card"><h2>How recommendations work</h2><p>We match your selected skill, course language, and experience locally. Country is used for known public programs only; international course eligibility is not guaranteed.</p><p>We distinguish free study from free credentials. Travel, internet, devices, optional exams and provider-specific expenses are not included. Confirm fees and eligibility with the provider before enrolling.</p></section></div><section id="learning-results" aria-live="polite" style="margin-top:20px"></section>';}
 function learningResults(){const f=Object.fromEntries(new FormData($('#learning-form'))),r=W.learningMatches({...f,awardOnly:f.goal==='award'},today()),target=$('#learning-results');
   const href=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+esc(label)+'</a>';
@@ -54,16 +55,75 @@ function learningResults(){const f=Object.fromEntries(new FormData($('#learning-
   const region=c=>'<article class="card"><h3>'+esc(c.title)+'</h3><p>'+esc(c.details)+'</p><p class="help">Public program information checked '+esc(c.checked)+'. Not confirmed enrollment.</p>'+href(c.url,'Browse public program')+' · '+href(c.source,'Cost and eligibility source')+'</article>';
   target.innerHTML='<h2>Suggested resources</h2>'+(r.courses.length?'<div class="grid">'+r.courses.map(course).join('')+'</div>':'<div class="card"><p>No matching confirmed free courses in this starter catalog. Change your preferences or check back after the catalog expands.</p></div>')+(r.regional.length?'<h2 style="margin-top:18px">Public resources for your country</h2><div class="grid">'+r.regional.map(region).join('')+'</div>':'')+'<p class="help" style="margin-top:12px">Opening a provider link takes you to their website and privacy policy. No personal preferences are attached to the link.</p>';
 }
+function privatePage(){
+  if(window.top!==window.self)return heading('Private workspace','Open the standalone app directly before using this workspace.')+'<section class="card"><p>The private workspace does not accept input inside an embedded frame.</p></section>';
+  if(sample)return heading('Private workspace','Exit example mode to use the synthetic-only private workspace test.')+'<section class="card"><p>Example mode does not accept or export private draft text.</p></section>';
+  return heading('Private workspace','Your draft remains in this tab while you work.')+
+  '<section class="card"><h2>Prototype — fictional text only</h2><p>Use made-up profile notes and job text to test this workspace. Do not paste a real CV or personal information yet. Nothing is saved by the workspace; leaving the workspace, clearing it or reloading loses the draft. No account or AI service is used.</p>'+
+  '<div class="formgrid"><label class="wide" for="private-profile">Fictional profile notes</label><textarea class="wide" id="private-profile" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea>'+
+  '<label class="wide" for="private-job">Fictional job description</label><textarea class="wide" id="private-job" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea></div>'+
+  '<p id="private-limits" class="help">Up to '+W.privateTextLimit+' characters per field. No sensitive identity information, credentials, financial or medical information. Browser or device features and extensions may retain or access text; use a trusted device.</p>'+
+  '<p id="private-status" role="status" aria-live="polite">No draft text yet.</p><p id="private-error" role="alert" class="error"></p><div class="actions"><button type="button" data-action="export-private" id="private-export" disabled>Download local draft</button><button type="button" data-action="clear-private" class="secondary">Clear private workspace</button></div>'+
+  '<p class="help">Downloaded text is unencrypted and may be copied or synced by your device. Clearing this workspace will not delete downloaded files. This prototype does not generate or evaluate a CV yet.</p></section>';
+}
+function syncPrivateFields(){
+  const profile=$('#private-profile'),job=$('#private-job');
+  if(!profile||!job||sample||window.top!==window.self)return false;
+  try{
+    privateSession.replaceDraft(profile.value,job.value);
+    const c=privateSession.counts();
+    $('#private-status').textContent=privateSession.hasText()?'Draft in memory: '+c.profile+' profile characters and '+c.job+' job characters.':'No draft text yet.';
+    $('#private-error').textContent='';
+    $('#private-export').disabled=!privateSession.hasText();
+    return true;
+  }catch{
+    $('#private-error').textContent='Use text within the private workspace limits.';
+    $('#private-export').disabled=true;
+    return false;
+  }
+}
+function privateHasInput(){
+  return privateSession.hasText()||Boolean($('#private-profile')?.value||$('#private-job')?.value);
+}
+function clearPrivate(){
+  privateSession.clear();
+  const p=$('#private-profile'),j=$('#private-job');
+  if(p)p.value='';
+  if(j)j.value='';
+  if($('#private-status'))$('#private-status').textContent='No draft text yet.';
+  if($('#private-error'))$('#private-error').textContent='';
+  if($('#private-export'))$('#private-export').disabled=true;
+  for(const url of privateDownloads)URL.revokeObjectURL(url);
+  privateDownloads.clear();
+}
+function leavePrivate(){
+  if(view!=='private')return true;
+  if(privateHasInput()&&!confirm('Leave the private workspace and discard the unsaved draft?'))return false;
+  clearPrivate();
+  return true;
+}
+function exportPrivateDraft(){
+  if(view!=='private'||!syncPrivateFields()||!privateSession.hasText())return;
+  if(!confirm('Download an unencrypted local text draft? Your device or sync service may retain the file. Clearing the workspace will not delete it.'))return;
+  const blob=new Blob([privateSession.exportText()],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  privateDownloads.add(url);
+  const a=document.createElement('a');a.href=url;a.download='open-workbench-local-draft.txt';document.body.append(a);
+  try{a.click();}finally{a.remove();setTimeout(()=>{URL.revokeObjectURL(url);privateDownloads.delete(url);},2000);}
+}
+window.addEventListener('pagehide',clearPrivate);
+window.addEventListener('pageshow',()=>{if(view==='private')clearPrivate();});
 function render(){document.querySelectorAll('[data-view]').forEach(b=>{const a=b.dataset.view===view;b.classList.toggle('active',a);if(a)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  const html=({dashboard,evaluate:evaluator,check:checkPage,tracker,learning:learningPage,data:privacy})[view]();
+  const html=({dashboard,evaluate:evaluator,check:checkPage,tracker,learning:learningPage,private:privatePage,data:privacy})[view]();
   $('#screen').innerHTML=(sample?'<div class="sample-banner"><span>Example mode — synthetic records only. Your saved records are unchanged.</span>'+button('Exit example','exit-sample')+'</div>':'')+html+'<p class="footnote">Open Workbench · Version 0.1.0 · MIT licensed · No automatic applications or employer verification.</p>';
   if(view==='evaluate'){calculate();$('#calculator').addEventListener('submit',e=>{e.preventDefault();calculate();});$('#calculator').addEventListener('input',calculate);}
   if(view==='check'){checkResult();$('#checkform').addEventListener('submit',e=>{e.preventDefault();checkResult();});$('#checkform').addEventListener('change',checkResult);}
   if(view==='tracker'){entries();$('#search').addEventListener('input',e=>{filters.query=e.target.value;entries();});$('#filter-stage').addEventListener('change',e=>{filters.stage=e.target.value;entries();});$('#filter-type').addEventListener('change',e=>{filters.type=e.target.value;entries();});}
   if(view==='learning'){$('#learning-form').addEventListener('submit',e=>{e.preventDefault();learningResults();});$('#learning-form').addEventListener('reset',()=>{$('#learning-results').replaceChildren();});}
+  if(view==='private'&&$('#private-profile')){clearPrivate();$('#private-profile').addEventListener('input',syncPrivateFields);$('#private-job').addEventListener('input',syncPrivateFields);}
   if(view==='data'&&!sample)$('#backup-file').addEventListener('change',restore);
 }
-function go(v){view=v;render();$('#main').focus();window.scrollTo(0,0);}
+function go(v){if(view==='private'){if(v==='private')return;if(!leavePrivate())return;}view=v;render();$('#main').focus();window.scrollTo(0,0);}
 function openEditor(id){if(sample){announce('Exit example mode to add a real opportunity.');return;}if(storageState!=='ready'){announce('Saved records are unavailable. Review the storage warning before editing.');return;}editing=id;const r=id?data.records.find(x=>x.id===id):null;if(id&&!r)return;const f=$('#record-form');f.reset();$('#stage-select').innerHTML=W.stages.map(s=>'<option>'+s+'</option>').join('');if(r)for(const k of ['title','company','type','stage','followup','source','notes'])f.elements[k].value=r[k];$('#editor-title').textContent=id?'Edit opportunity':'Save opportunity';$('#record-error').textContent='';$('#editor').showModal();}
 $('#record-form').addEventListener('submit',async e=>{e.preventDefault();if(mutating)return;mutating=true;try{const x=Object.fromEntries(new FormData(e.target));x.id=editing||crypto.randomUUID();const r=W.record(x);await persist({version:1,records:editing?data.records.map(q=>q.id===editing?r:q):[...data.records,r]});$('#editor').close();go('tracker');announce('Opportunity saved.');}catch(err){$('#record-error').textContent=err.message;}finally{mutating=false;}});
 $('#cancel-editor').addEventListener('click',()=>{if(!mutating)$('#editor').close();});
@@ -96,9 +156,11 @@ async function restore(e){
     if(confirm(prompt)){await persist(next,expectedRaw,{recoverCorrupt});render();announce('Backup restored.');}
   }catch(err){announce(err.message);}finally{mutating=false;e.target.value='';}
 }
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||mutating)return;try{if(b.dataset.view){go(b.dataset.view);return;}if(b.id==='sample'){sample=true;filters={query:'',stage:'all',type:'all'};go('dashboard');return;}const a=b.dataset.action;if(!a)return;
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||mutating)return;try{if(b.dataset.view){go(b.dataset.view);return;}if(b.id==='sample'){if(!leavePrivate())return;sample=true;filters={query:'',stage:'all',type:'all'};go('dashboard');return;}const a=b.dataset.action;if(!a)return;
   if(a.startsWith('go-'))go(a.slice(3));else if(a==='exit-sample'){sample=false;filters={query:'',stage:'all',type:'all'};go('dashboard');}
   else if(a==='add')openEditor(null);else if(a.startsWith('edit:'))openEditor(a.slice(5));else if(a.startsWith('delete:')){if(confirm('Delete this opportunity?')){mutating=true;try{await persist({version:1,records:data.records.filter(r=>r.id!==a.slice(7))});render();announce('Opportunity deleted.');}finally{mutating=false;}}}
+  else if(a==='clear-private'){if(view==='private'&&(!privateHasInput()||confirm('Clear this unsaved private draft?'))){clearPrivate();$('#private-profile')?.focus();}}
+  else if(a==='export-private')exportPrivateDraft();
   else if(a==='export'){mutating=true;try{await exportBackup();}finally{mutating=false;}}
   else if(a==='restore'){if(sample)throw Error('Exit example mode first.');$('#backup-file').click();}
 }catch(err){announce(err.message);}});
