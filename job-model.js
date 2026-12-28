@@ -65,6 +65,11 @@ const JobModel=(()=>{
     const x=fold(s);
     return /\b(?:no|not|without|never)\b[^.!?\n]{0,80}\b(?:experience|used|worked|training|certification|certificate|degree|licen[cs]e)\b/.test(x)||/\bsin\b[^.!?\n]{0,80}\b(?:experiencia|formacion|certificacion|certificado|titulo|licencia)\b/.test(x);
   }
+  function mentionsDuration(s){
+    if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded job text.');
+    const x=fold(s);
+    return /\b(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s*(?:\+|or more|o mas)?\s*(?:years?|yrs?|months?|anos?|meses)\b/.test(x);
+  }
   function instructionLike(s){
     // Flag obvious instruction-like wording for manual review; not a security classifier.
     // All text, including unflagged text, remains inert and cannot execute or alter logic.
@@ -127,6 +132,6 @@ const JobModel=(()=>{
     }
     return criteria;
   }
-  return Object.freeze({parsePosting,sharedTerms,equivalentTerms,requirementNotes,requiresCompletedCredential,limitingEvidence,classifyKind:kind,maxPosting,maxCriteria});
+  return Object.freeze({parsePosting,sharedTerms,equivalentTerms,requirementNotes,requiresCompletedCredential,limitingEvidence,mentionsDuration,classifyKind:kind,maxPosting,maxCriteria});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=JobModel;

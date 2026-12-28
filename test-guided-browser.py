@@ -94,6 +94,8 @@ class GuidedCV(unittest.TestCase):
         self.add_activity(True,'Community event project','Helped organize a sign-in table',method='A paper checklist',outcome='Visitors knew where to go')
         self.preview()
         text=self.cv.locator('.cv-preview').inner_text()
+        self.assertIn('trusted local viewer',self.cv.inner_text())
+        self.assertIn('local text editor',self.cv.inner_text())
         self.assertIn('Helped organize a sign-in table',text);self.assertIn('Visitors knew where to go',text)
         self.assertNotIn('%',text);self.assertNotIn('Completed',text)
         with self.page.expect_download() as downloaded:self.click('Download CV text')
@@ -236,6 +238,21 @@ class GuidedCV(unittest.TestCase):
         row=self.job.locator('fieldset').first
         self.assertEqual(row.get_by_label('Your assessment').input_value(),'documented')
         self.assertEqual(row.locator('[data-selected-for="0"] li').count(),1)
+
+    def test_focus_contrast_and_checkbox_label_target(self):
+        self.page.set_viewport_size({'width':1280,'height':844})
+        self.start();self.click('Add a skill')
+        self.page.get_by_label('What can you do that you could explain to someone?').fill('Fictional scheduling')
+        self.next();self.click('Confirm entry');self.click('Review my CV')
+        checkbox=self.page.get_by_label('I checked the preview and approve the content for export.')
+        label=checkbox.locator('..');box=label.bounding_box()
+        self.assertGreaterEqual(box['height'],24)
+        label.click(position={'x':5,'y':23});self.assertTrue(checkbox.is_checked())
+        self.page.keyboard.press('Tab')
+        field=self.page.get_by_label('Fictional profile notes');field.focus()
+        self.assertEqual(field.evaluate('(el)=>getComputedStyle(el).outlineColor'),'rgb(17, 99, 71)')
+        nav=self.page.get_by_role('button',name='Private workspace',exact=True);nav.focus()
+        self.assertEqual(nav.evaluate('(el)=>getComputedStyle(el).outlineColor'),'rgb(94, 185, 154)')
 
     def test_keyboard_completion_focus_and_zoom(self):
         self.cv.get_by_role('button',name='Start from scratch',exact=True).focus()

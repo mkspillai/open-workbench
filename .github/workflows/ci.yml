@@ -21,6 +21,8 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python smoke-test.py
       - run: python test-private.py
+      - run: python test-hardening.py
+      - run: python test-cross-browser.py --engine chromium
       - run: python test-job-browser.py
       - run: python test-job-audit.py
       - run: python test-evidence-oracle.py

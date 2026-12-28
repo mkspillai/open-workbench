@@ -5,6 +5,7 @@ const jobPriorities={required:'Required',preferred:'Preferred',unclear:'Unclear'
 const jobKinds={'experience-or-skill':'Experience or skill','work-authorization':'Work authorization','credential':'Credential','availability':'Availability or location',unclear:'Unclear'};
 const jobStatuses={unreviewed:'Not reviewed',documented:'Demonstrated evidence',partial:'Partial evidence — confirm',transferable:'Transferable — confirm',confirm:'Uncertain — needs clarification',missing:'No confirmed evidence', 'not-applicable':'Not applicable — explain'};
 const jobActions={auto:'Use suggested action',clarify:'Clarify existing experience',add:'Add omitted truthful evidence',wording:'Improve CV wording without changing facts',develop:'Develop a genuinely missing skill',eligibility:'Check an eligibility condition',employer:'Ask the employer'};
+const jobEvidenceRoles={unclassified:'Not classified',supporting:'Supporting evidence',limiting:'Limiting or conflicting evidence'};
 const jobNotes={conditional:'Conditional wording: confirm when the condition applies.',alternative:'Alternative or combined wording: check which options are accepted.',negated:'Negative wording: check what is and is not required.',instruction:'This pasted instruction is job text only and cannot control the review.'};
 function jobClear(){jobReviewState=null;jobRender();}
 // Retain a prior review in memory, but never display or export it while its
@@ -15,7 +16,7 @@ function jobRender(){
   const root=$('#job-review');if(!root)return;
   const sourceDays=(Date.parse(today())-Date.parse('2026-12-28'))/86400000;
   const sourceStatus=Number.isFinite(sourceDays)&&sourceDays>=0&&sourceDays<=31?'Public descriptions checked 28 December 2026.':'Source review is overdue or the device date is earlier than the last check. Recheck the provider descriptions before relying on this guidance.';
-  let html='<h2 tabindex="-1">Compare a fictional job with your CV</h2><p class="help">Confirm your CV preview first, then review each requirement yourself. Missing wording does not prove you lack a skill. Nothing is sent to an employer or screening system.</p><button type="button" data-job-action="analyze">Review job text</button><p class="error" role="alert" id="job-error"></p>';
+  let html='<h2 tabindex="-1">Compare a fictional job with your CV</h2><p class="help">Confirm your CV preview first, then review each requirement yourself. Missing wording does not prove you lack a skill. Nothing is sent to an employer or screening system.</p><button type="button" data-job-action="analyze">Review job text</button><p class="error" role="alert" id="job-error"></p><p id="job-status" role="status" aria-live="polite"></p>';
   html+='<details><summary>How application screening can work</summary><p>Some systems extract CV text into fields, while recruiters may search for skills or use AI-assisted search. Employers can also configure application questions. Their tools and decisions vary; no format or phrase guarantees a result.</p><p><a href="https://support.greenhouse.io/hc/en-us/articles/200989175-Unsuccessful-resume-parse" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Greenhouse: parsing limitations</a> · <a href="https://support.greenhouse.io/hc/en-us/articles/360000653472-Auto-reject" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Greenhouse: application rules</a> · <a href="https://www.linkedin.com/help/recruiter/answer/a9655028" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">LinkedIn: AI-assisted search</a></p><p class="help" id="screening-source-status">'+sourceStatus+' Provider features and employer configurations may change. Opening a link goes to the provider; your CV and job text are not included in it.</p></details>';
   if(!jobReviewState){root.innerHTML=html;return;}
   if(!jobFresh()){
@@ -31,13 +32,14 @@ function jobRender(){
     if(r.kind==='work-authorization')notes.push('Possible work-authorization condition: confirm the employer’s actual rule.');
     else if(r.kind==='credential')notes.push('Possible credential condition: confirm the actual qualification and status.');
     else if(r.kind==='availability')notes.push('Possible availability condition: confirm the actual schedule or location.');
+    if(JobModel.mentionsDuration(r.sourceSpan))notes.push('Dates alone do not verify how long you used a particular skill. Check the actual experience.');
     const noteHtml=notes.length?'<ul class="help">'+notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'';
     return '<fieldset class="cv-record" tabindex="-1"><legend>Requirement '+(i+1)+'</legend><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(r.sourceSpan)+'</p>'+noteHtml+hints+
     '<label>Priority<select data-job-row="'+i+'" data-job-field="designation">'+Object.entries(jobPriorities).map(([v,l])=>cvOption(v,l,r.designation)).join('')+'</select></label>'+
     '<label>Requirement type (check suggestion)<select data-job-row="'+i+'" data-job-field="kind">'+Object.entries(jobKinds).map(([v,l])=>cvOption(v,l,r.kind)).join('')+'</select></label>'+
     '<label>Your assessment<select data-job-row="'+i+'" data-job-field="status">'+Object.entries(jobStatuses).map(([v,l])=>cvOption(v,l,r.status)).join('')+'</select></label>'+
     '<label>Confirmed CV evidence<select data-job-row="'+i+'" data-job-field="evidence"><option value="">Choose an entry to add</option>'+jobReviewState.facts.map(f=>cvOption(f.id,f.text,r.evidence)).join('')+'</select></label>'+
-    '<p class="help">Select entries one at a time. Changes to evidence, priority or type reset the assessment. Certifications can be recorded under education or training; only confirmed entries are listed. For eligibility, verify the actual condition; a word match alone cannot establish it.</p><p>Selected CV entries:</p><ul data-selected-for="'+i+'">'+jobEvidenceMarkup(r,i)+'</ul>'+
+    '<p class="help">Select entries one at a time. Mark whether each supports or limits the requirement if you know. Changes to evidence, its role, priority or type reset the assessment. Certifications can be recorded under education or training; only confirmed entries are listed. For eligibility, verify the actual condition; a word match alone cannot establish it.</p><p>Selected CV entries:</p><ul data-selected-for="'+i+'">'+jobEvidenceMarkup(r,i)+'</ul>'+
     '<label>Explanation or clarification<textarea data-job-row="'+i+'" data-job-field="note" maxlength="500" rows="2" autocomplete="off" spellcheck="false">'+esc(r.note)+'</textarea></label><p class="help">Required if you select not applicable; your explanation is not an employer waiver.</p><div data-note-review-for="'+i+'">'+jobNoteReviewMarkup(r,i)+'</div>'+
     '<label>Next action<select data-job-row="'+i+'" data-job-field="action">'+Object.entries(jobActions).map(([v,l])=>cvOption(v,l,r.action)).join('')+'</select></label>'+
     '<button type="button" class="secondary" data-job-action="remove" data-job-index="'+i+'">Remove requirement '+(i+1)+'</button></fieldset>';}).join('');
@@ -53,13 +55,14 @@ function jobUpdateGaps(){
   $('#job-learning')?.replaceChildren();
 }
 function jobError(message){const el=$('#job-error');if(el)el.textContent=message;}
+function jobStatus(message){const el=$('#job-status');if(el)el.textContent=message;}
 function jobNoteReviewMarkup(row,index){
   return row.noteNeedsReview?'<label class="cv-check"><input type="checkbox" data-job-row="'+index+'" data-job-field="note-reviewed"><span>I reviewed this explanation after changing the requirement or evidence.</span></label>':'';
 }
 function jobEvidenceMarkup(row,index){
   return row.evidenceIds.map((id,i)=>{
     const fact=jobReviewState.facts.find(f=>f.id===id);
-    return fact?'<li>'+esc(fact.text)+' <button type="button" class="secondary" data-job-action="remove-evidence" data-job-index="'+index+'" data-evidence-index="'+i+'">Remove evidence '+(i+1)+' from requirement '+(index+1)+'</button></li>':'';
+    return fact?'<li>'+esc(fact.text)+' <label>Role of selected entry '+(i+1)+'<select data-job-row="'+index+'" data-job-evidence-role="'+esc(id)+'">'+Object.entries(jobEvidenceRoles).map(([v,l])=>cvOption(v,l,row.evidenceRoles[id]||'unclassified')).join('')+'</select></label> <button type="button" class="secondary" data-job-action="remove-evidence" data-job-index="'+index+'" data-evidence-index="'+i+'">Remove evidence '+(i+1)+' from requirement '+(index+1)+'</button></li>':'';
   }).join('');
 }
 function jobResetAssessment(row,index){
@@ -68,9 +71,9 @@ function jobResetAssessment(row,index){
   const status=root.querySelector('[data-job-row="'+index+'"][data-job-field="status"]');if(status)status.value='unreviewed';
   const action=root.querySelector('[data-job-row="'+index+'"][data-job-field="action"]');if(action)action.value='auto';
   const noteReview=root.querySelector('[data-note-review-for="'+index+'"]');if(noteReview)noteReview.innerHTML=jobNoteReviewMarkup(row,index);
-  $('#job-report')?.replaceChildren();jobUpdateGaps();
+  $('#job-report')?.replaceChildren();jobUpdateGaps();jobStatus('Assessment reset. Review it again after changing the requirement or evidence.');
 }
-function jobNewRow(row){return {...row,status:'unreviewed',evidence:'',evidenceIds:[],note:'',noteNeedsReview:false,action:'auto'};}
+function jobNewRow(row){return {...row,status:'unreviewed',evidence:'',evidenceIds:[],evidenceRoles:Object.create(null),note:'',noteNeedsReview:false,action:'auto'};}
 function jobInputsMatch(){
   try{return Boolean(jobReviewState&&cvReviewed&&$('#private-job').value===jobReviewState.posting&&JSON.stringify(CVModel.confirmedProfile(cvDraft))===jobReviewState.profile);}
   catch{return false;}
@@ -110,6 +113,8 @@ function jobReport(){
     const facts=r.evidenceIds.map(id=>jobReviewState.facts.find(f=>f.id===id));
     if(facts.some(f=>!f))throw Error('A selected CV entry is no longer available. Review the job again.');
     if(['documented','partial','transferable'].includes(r.status)&&!facts.length)throw Error('Select confirmed CV evidence for each documented, partial or transferable assessment.');
+    if(facts.some(f=>!Object.hasOwn(jobEvidenceRoles,r.evidenceRoles[f.id]||'unclassified')))throw Error('Review the role of each selected CV entry.');
+    if(r.status==='documented'&&facts.length&&facts.every(f=>r.evidenceRoles[f.id]==='limiting'))throw Error('Only limiting evidence is selected. Choose a different assessment or add supporting evidence.');
     if(r.status==='documented'&&JobModel.requiresCompletedCredential(r.sourceSpan)&&facts.length&&facts.every(f=>f.group==='education'&&f.educationStatus==='in-progress'))throw Error('In-progress study alone cannot confirm a completed credential. Choose partial evidence or clarify.');
     if(typeof r.note!=='string'||r.note.length>500||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(r.note))throw Error('Keep explanations within 500 characters and remove unsupported control characters.');
     if(r.status==='not-applicable'&&!r.note.trim())throw Error('Explain why the requirement is not applicable before producing the report.');
@@ -118,9 +123,11 @@ function jobReport(){
     const automatic={unreviewed:'Review this requirement.',documented:'Check that the evidence is relevant and accurately worded.',partial:'Review which parts the evidence supports and clarify what remains uncertain.',transferable:'Confirm whether this experience applies to the role.',confirm:'Clarify the requirement or your evidence.',missing:'Decide whether to clarify, apply with existing evidence, or build the missing evidence.','not-applicable':'Verify any applicable condition with the employer.'}[r.status];
     const eligibility=['work-authorization','credential','availability'].includes(r.kind);
     const action=r.action==='auto'&&eligibility&&['confirm','missing','partial','unreviewed'].includes(r.status)?'Check the exact condition with the employer; do not assume eligibility.':r.action==='auto'?automatic:jobActions[r.action];
-    const studyWarning=r.kind==='credential'&&facts.some(f=>f.educationStatus==='in-progress')?'Selected education includes in-progress study; this does not establish a completed credential.':'';
+    const studyWarning=(r.kind==='credential'||JobModel.classifyKind(r.sourceSpan)==='credential')&&facts.some(f=>f.educationStatus==='in-progress')?'Selected education includes in-progress study; this does not establish a completed credential.':'';
     const limitWarning=facts.some(f=>JobModel.limitingEvidence(f.text))?'Selected evidence may contain limiting or conflicting wording; check it before treating it as support.':'';
-    lines.push('Requirement: '+r.sourceSpan,'Source offsets (UTF-16): '+r.start+'–'+r.end,'Priority: '+jobPriorities[r.designation],'Requirement type: '+jobKinds[r.kind],'Your assessment: '+jobStatuses[r.status],'Uncertainty: '+uncertainty,...(studyWarning?[studyWarning]:[]),...(limitWarning?[limitWarning]:[]),...(r.status!=='unreviewed'&&r.note.trim()?['Your explanation: '+r.note.trim()]:[]),...facts.map(f=>'Selected CV evidence ['+f.id+']: '+f.text),'Next action: '+action,'');
+    const roleWarning=facts.some(f=>r.evidenceRoles[f.id]==='limiting')?'You marked an entry as limiting; check for conflicting evidence before treating the requirement as supported.':'';
+    const durationWarning=JobModel.mentionsDuration(r.sourceSpan)?'Dates alone do not verify how long you used a particular skill. Check the actual experience.':'';
+    lines.push('Requirement: '+r.sourceSpan,'Source offsets (UTF-16): '+r.start+'–'+r.end,'Priority: '+jobPriorities[r.designation],'Requirement type: '+jobKinds[r.kind],'Your assessment: '+jobStatuses[r.status],'Uncertainty: '+uncertainty,...(studyWarning?[studyWarning]:[]),...(limitWarning?[limitWarning]:[]),...(roleWarning?[roleWarning]:[]),...(durationWarning?[durationWarning]:[]),...(r.status!=='unreviewed'&&r.note.trim()?['Your explanation: '+r.note.trim()]:[]),...facts.map(f=>'Selected CV evidence ['+f.id+']: '+f.text+' (Role: '+(r.evidenceRoles[f.id]||'unclassified')+')'),'Next action: '+action,'');
   }
   return lines.join('\n');
 }
@@ -147,6 +154,11 @@ function jobInit(){
       if(el.id==='job-gap'||el.id==='job-topic')$('#job-gap-confirm').checked=false;
       $('#job-learning')?.replaceChildren();return;
     }
+    if(el.matches('[data-job-evidence-role]')){
+      const index=Number(el.dataset.jobRow),row=jobReviewState.rows[index],id=el.dataset.jobEvidenceRole;
+      if(!row||!row.evidenceIds.includes(id)||!Object.hasOwn(jobEvidenceRoles,el.value))return;
+      if(row.evidenceRoles[id]!==el.value){row.evidenceRoles[id]=el.value;jobResetAssessment(row,index);}return;
+    }
     if(!el.matches('[data-job-row][data-job-field]'))return;
     const row=jobReviewState.rows[Number(el.dataset.jobRow)],field=el.dataset.jobField;
     if(row&&field==='note-reviewed'&&el.type==='checkbox'){row.noteNeedsReview=!el.checked;$('#job-report')?.replaceChildren();return;}
@@ -159,14 +171,14 @@ function jobInit(){
     if(field==='evidence'){
       row.evidence=el.value;
       if(el.value&&!row.evidenceIds.includes(el.value)){
-        row.evidenceIds.push(el.value);jobResetAssessment(row,Number(el.dataset.jobRow));
+        row.evidenceIds.push(el.value);row.evidenceRoles[el.value]='unclassified';jobResetAssessment(row,Number(el.dataset.jobRow));
         root.querySelector('[data-selected-for="'+el.dataset.jobRow+'"]').innerHTML=jobEvidenceMarkup(row,Number(el.dataset.jobRow));
       }
       return;
     }
     if((field==='designation'||field==='kind')&&row[field]!==el.value){
       const index=Number(el.dataset.jobRow);row[field]=el.value;jobResetAssessment(row,index);
-      if(field==='kind'){jobRender();root.querySelector('[data-job-row="'+index+'"][data-job-field="kind"]')?.focus();}
+      if(field==='kind'){jobRender();jobStatus('Assessment reset. Review it again after changing the requirement or evidence.');root.querySelector('[data-job-row="'+index+'"][data-job-field="kind"]')?.focus();}
       return;
     }
     row[field]=el.value;$('#job-report').replaceChildren();if(field==='status')jobUpdateGaps();
@@ -181,8 +193,8 @@ function jobInit(){
       if(action==='remove-evidence'){
         const index=Number(button.dataset.jobIndex),evidenceIndex=Number(button.dataset.evidenceIndex),row=jobReviewState.rows[index];
         if(!Number.isInteger(index)||!row||!Number.isInteger(evidenceIndex)||evidenceIndex<0||evidenceIndex>=row.evidenceIds.length)throw Error('Evidence entry not found.');
-        const removed=row.evidenceIds.splice(evidenceIndex,1)[0];if(row.evidence===removed)row.evidence='';
-        jobResetAssessment(row,index);jobRender();root.querySelector('[data-job-row="'+index+'"][data-job-field="evidence"]')?.focus();return;
+        const removed=row.evidenceIds.splice(evidenceIndex,1)[0];delete row.evidenceRoles[removed];if(row.evidence===removed)row.evidence='';
+        jobResetAssessment(row,index);jobRender();jobStatus('Assessment reset. Review it again after changing the requirement or evidence.');root.querySelector('[data-job-row="'+index+'"][data-job-field="evidence"]')?.focus();return;
       }
       if(action==='remove'){
         const index=Number(button.dataset.jobIndex);

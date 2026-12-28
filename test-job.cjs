@@ -139,3 +139,9 @@ test('potentially limiting evidence is flagged without making a qualification de
   assert.equal(J.limitingEvidence('Maintained CRM records.'),false);
   assert.throws(()=>J.limitingEvidence(null));
 });
+
+test('experience duration wording receives a review prompt without inferring years',()=>{
+  for(const source of ['At least 5 years of CRM experience.','2+ years of Excel.','12 months of practice.','3 años de experiencia.'])assert.equal(J.mentionsDuration(source),true,source);
+  for(const source of ['CRM experience.','Started in 2020.','Version 2.0.'])assert.equal(J.mentionsDuration(source),false,source);
+  assert.throws(()=>J.mentionsDuration(null));
+});

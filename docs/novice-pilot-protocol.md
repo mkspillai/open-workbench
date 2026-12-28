@@ -1,5 +1,7 @@
 <!-- coderabbit-ai-generated:v1 -->
 
+<!-- coderabbit-ai-generated-section:v1:3f8aca718f1cce2ff5d99dd46c76e9fbda42dc5982d95fd5cd995264a55d7db7 -->
+
 # Guided CV and job comparison: novice pilot protocol
 
 ## Purpose and readiness
@@ -41,3 +43,20 @@ For a comparison with an existing method, ask the participant to perform the sam
 Record start and end time, each task completed unaided / assisted / abandoned, the step reached on abandonment, errors and recovery, inaccurate or missing facts, unexpected data exposure, and whether the participant could identify a useful next action. The core measure counts a participant as successful only when both the truthful CV and understandable report are completed without facilitator assistance; state any accommodations and do not count them as assistance.
 
 Ask neutrally: “What was confusing?”, “What would you change?”, “What would you do next with this report?”, “What, if anything, felt inaccurate or difficult to trust?” and “How did this compare with your usual approach?” Record observations and short de-identified summaries, not inferred hiring outcomes. Report accessibility barriers separately, including device, browser, zoom and assistive technology used. Document limitations and unresolved defects before deciding whether to proceed.
+
+## Acceptance criteria and reporting
+
+**Existing roadmap requirement:** at least 8 of 10 novice participants complete the truthful CV and job-report workflow unaided. Accommodations are not facilitator assistance.
+
+**Proposed for this pilot; not yet roadmap-approved:**
+
+- Zero observed critical privacy incidents and zero product-induced fabricated claims.
+- At least 8 of 10 participants identify a useful next action and at least 8 of 10 distinguish missing CV evidence from a missing qualification.
+- No unresolved critical accessibility blockers. Record a blocker as critical when it prevents a participant from completing or understanding a core task using their chosen access method; record the assessor and disposition.
+
+Record the actual numerator and denominator for each measure, including incomplete and unclear responses. Zero observed incidents in a small pilot does not establish that none can occur. Measure completion time and compare with a relevant existing method where feasible; do not apply a time threshold until a baseline has been established. Record deviations, accessibility barriers and unresolved incidents before deciding whether to proceed. These are proposed criteria, not results or release approval.
+
+Use `docs/novice-pilot-observation-template.md` for de-identified observations and the aggregate report. Do not recruit, collect actual CVs or record personal information without the owner’s authorization and the applicable privacy and research gates.
+
+
+<!-- /coderabbit-ai-generated:v1 -->

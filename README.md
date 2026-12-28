@@ -41,15 +41,19 @@ Requires Python 3 and Node.js; no runtime dependencies.
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:5f09ed26cc2f37c88dd0c55a79e776f8368132963d539fb5fd66740df1b62611 -->
+<!-- coderabbit-ai-generated-section:v1:9c8c275529aba9ca9c9eacf0e6418bce6af5cefee2c426547ee90da5fccf0178 -->
 
 ```sh
 python3 build.py
 node --test test-core.cjs test-cv.cjs test-job.cjs research/validate-cv-fixtures.cjs research/validate-job-pairs.cjs
 python3 test-security.py
-# Chromium browser tests require Playwright and its Chromium installation:
+# Browser tests require Playwright and the selected browser binaries:
 python3 smoke-test.py
 python3 test-private.py
+python3 test-hardening.py
+python3 test-cross-browser.py --engine chromium
+python3 test-cross-browser.py --engine firefox
+python3 test-cross-browser.py --engine webkit
 python3 test-job-browser.py
 python3 test-job-audit.py
 python3 test-evidence-oracle.py
@@ -57,6 +61,10 @@ python3 test-evidence-oracle.py
 python3 test-guided-browser.py
 python3 test-cv-browser.py
 ```
+
+Tracker records containing fields this version does not recognize are protected from normal writes. Export the readable original before explicitly replacing it with a compatible backup. Some corrupt, oversized or malformed originals cannot be exported by the app; preserve the original browser data. Tracker notes remain unencrypted and can contain whatever a user enters.
+
+See the [threat model](docs/open-workbench-threat-model.md) and [independent review checklist](docs/open-workbench-independent-review-checklist.md) for data flows, known limitations and outstanding manual checks.
 
 <!-- /coderabbit-ai-generated:v1 -->
 

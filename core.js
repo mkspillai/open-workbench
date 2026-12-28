@@ -66,6 +66,24 @@ const Workbench = (() => {
     if(new Set(records.map(r=>r.id)).size!==records.length)throw Error('Duplicate opportunity IDs.');
     return {version:1,records};
   }
+  // Detect fields that normalization cannot preserve, before any write or export.
+  function hasUnknownTrackerFields(raw){
+    if(!raw||typeof raw!=='object'||Array.isArray(raw)||!Array.isArray(raw.records))throw Error('Invalid tracker data.');
+    const top=new Set(['version','records']),fields=new Set(['id','title','company','type','stage','followup','notes','source']);
+    return Object.keys(raw).some(k=>!top.has(k))||raw.records.some(r=>{
+      if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Invalid tracker data.');
+      return Object.keys(r).some(k=>!fields.has(k));
+    });
+  }
+  function wellFormedText(s){
+    if(typeof s!=='string')return false;
+    for(let i=0;i<s.length;i++){
+      const c=s.charCodeAt(i);
+      if(c>=0xd800&&c<=0xdbff){const next=s.charCodeAt(++i);if(!(next>=0xdc00&&next<=0xdfff))return false;}
+      else if(c>=0xdc00&&c<=0xdfff)return false;
+    }
+    return true;
+  }
   function backupJSON(input){
     const raw=JSON.stringify(validate(input));
     if(new TextEncoder().encode(raw).length>backupByteLimit)throw Error('Backup exceeds 25 MB.');
@@ -120,6 +138,6 @@ const Workbench = (() => {
     }
     return Object.freeze({replaceDraft,counts,hasText,clear,exportText});
   }
-  return {currencies,stages,checks,evaluate,risks,record,validate,backupJSON,backupByteLimit,filter,metrics,learningTopics,learningMatches,privateTextLimit,createPrivateSession};
+  return {currencies,stages,checks,evaluate,risks,record,validate,hasUnknownTrackerFields,wellFormedText,backupJSON,backupByteLimit,filter,metrics,learningTopics,learningMatches,privateTextLimit,createPrivateSession};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Workbench;

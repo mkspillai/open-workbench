@@ -14,6 +14,28 @@ test('backup validates and preserves records',()=>assert.deepEqual(W.validate({v
 test('invalid stage and date rejected',()=>{for(const p of [{stage:'Unknown'},{followup:'2027-02-30'},{type:'unknown'},{title:'  '}])assert.throws(()=>W.record({...r,...p}));});
 test('unsafe links and embedded credentials rejected',()=>{for(const source of ['javascript:alert(1)','data:text/html,hello','https://user:pass@example.com','//example.com'])assert.throws(()=>W.record({...r,source}));});
 test('duplicate ids and malformed backup rejected',()=>{assert.throws(()=>W.validate({version:1,records:[r,r]}));assert.throws(()=>W.validate({version:2,records:[]}));assert.throws(()=>W.validate({version:1,records:[null]}));});
+test('untrusted backup prototype keys do not modify prototypes or survive validation',()=>{
+  const raw=JSON.parse('{"version":1,"__proto__":{"polluted":"yes"},"records":[{"id":"synthetic","title":"Role","company":"","type":"job","stage":"Saved","followup":"","notes":"","source":"","__proto__":{"polluted":"yes"}}]}');
+  const validated=W.validate(raw);
+  assert.equal({}.polluted,undefined);
+  assert.equal(Object.hasOwn(validated,'__proto__'),false);
+  assert.equal(Object.hasOwn(validated.records[0],'__proto__'),false);
+  assert.equal(validated.records[0].title,'Role');
+  assert.equal(W.hasUnknownTrackerFields(raw),true);
+});
+test('unknown tracker fields are detectable without rejecting known version 1 records',()=>{
+  assert.equal(W.hasUnknownTrackerFields({version:1,records:[r]}),false);
+  assert.equal(W.hasUnknownTrackerFields({version:1,records:[{...r,legacyExtra:'retain'}]}),true);
+  assert.equal(W.hasUnknownTrackerFields({version:1,records:[],extra:'retain'}),true);
+  assert.throws(()=>W.hasUnknownTrackerFields({records:[null]}));
+});
+test('exact tracker export accepts paired Unicode and rejects lone surrogates',()=>{
+  assert.equal(W.wellFormedText('plain 😀 text'),true);
+  assert.equal(W.wellFormedText('\ud800'),false);
+  assert.equal(W.wellFormedText('\udc00'),false);
+  assert.equal(W.wellFormedText('\ud800x'),false);
+  assert.equal(W.wellFormedText(null),false);
+});
 test('text stored literally for safe rendering',()=>assert.equal(W.record({...r,notes:'<script>alert(1)</script>'}).notes,'<script>alert(1)</script>'));
 test('search and filters combine',()=>{assert.deepEqual(W.filter([r],'analyst','Applied','job'),[r]);assert.deepEqual(W.filter([r],'analyst','Offer','all'),[]);});
 test('dashboard does not count closed opportunities as overdue',()=>assert.deepEqual(W.metrics([r,{...r,id:'2',stage:'Closed'},{...r,id:'3',stage:'Interview',followup:''}],'2027-01-02'),{total:3,active:2,interviews:1,due:1}));
