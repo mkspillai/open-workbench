@@ -1,5 +1,8 @@
 'use strict';
 const Workbench = (() => {
+  // 1000 records × at most 3890 input UTF-16 code units × 6 JSON bytes,
+  // plus field names, delimiters and legacy pretty-print overhead: below 25 MB.
+  const backupByteLimit=25_000_000;
   const currencies = ['USD','EUR','GBP','CAD','AUD','CRC','INR'];
   const stages = ['Saved','Applied','Interview','Offer','Closed'];
   const checks = [
@@ -63,11 +66,16 @@ const Workbench = (() => {
     if(new Set(records.map(r=>r.id)).size!==records.length)throw Error('Duplicate opportunity IDs.');
     return {version:1,records};
   }
+  function backupJSON(input){
+    const raw=JSON.stringify(validate(input));
+    if(new TextEncoder().encode(raw).length>backupByteLimit)throw Error('Backup exceeds 25 MB.');
+    return raw;
+  }
   function filter(records,query,stage,type){
     const q=String(query??'').trim().toLowerCase();
     return records.filter(r=>(stage==='all'||r.stage===stage)&&(type==='all'||r.type===type)&&(!q||[r.title,r.company,r.notes].some(v=>v.toLowerCase().includes(q))));
   }
   function metrics(records,today){return {total:records.length,active:records.filter(r=>r.stage!=='Closed').length,interviews:records.filter(r=>r.stage==='Interview'||r.stage==='Offer').length,due:records.filter(r=>r.stage!=='Closed'&&r.followup&&r.followup<=today).length};}
-  return {currencies,stages,checks,evaluate,risks,record,validate,filter,metrics};
+  return {currencies,stages,checks,evaluate,risks,record,validate,backupJSON,backupByteLimit,filter,metrics};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Workbench;

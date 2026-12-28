@@ -209,7 +209,43 @@ with sync_playwright() as p:
         tab.get_by_role('button',name='Application tracker').click()
         tab.get_by_role('heading',name='Recovered job').wait_for()
         ctx.close()
+        # A valid browser-stored multibyte backup exceeding the old 5 MB byte cap
+        # must round-trip, while oversized malformed files and failed writes do not replace it.
+        ctx=b.new_context()
+        tab=ctx.new_page()
+        tab.goto(url)
+        tab.evaluate("""() => {const records=Array.from({length:600},(_,i)=>({id:'large-'+i,title:'Synthetic role '+i,company:'QA',type:'job',stage:'Saved',followup:'',notes:'漢'.repeat(3000),source:''}));localStorage.setItem('open-workbench.v1',JSON.stringify({version:1,records}));}""")
+        tab.reload()
+        tab.get_by_role('button',name='Data & privacy').click()
+        with tab.expect_download() as dl:
+            tab.get_by_role('button',name='Export JSON backup').click()
+        with tempfile.TemporaryDirectory() as d:
+            backup=Path(d)/'large.json'
+            dl.value.save_as(backup)
+            assert 5_000_000<backup.stat().st_size<=25_000_000
+            expected=json.loads(backup.read_text(encoding='utf-8'))
+            assert len(expected['records'])==600
+            tab.evaluate("() => {localStorage.removeItem('open-workbench.v1');}")
+            tab.reload()
+            tab.get_by_role('button',name='Data & privacy').click()
+            tab.on('dialog',accept)
+            tab.locator('#backup-file').set_input_files(backup)
+            tab.get_by_text('Backup restored.').wait_for()
+            assert json.loads(raw(tab))==expected
+            original=raw(tab)
+            oversize=Path(d)/'oversized.json'
+            with oversize.open('wb') as f:
+                f.truncate(25_000_001)
+            before=len(prompts)
+            tab.locator('#backup-file').set_input_files(oversize)
+            tab.get_by_text('Backup exceeds 25 MB.').wait_for()
+            assert len(prompts)==before and raw(tab)==original
+            tab.evaluate("""() => {const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='open-workbench.v1')throw new DOMException('QA quota denial','QuotaExceededError');return set.call(this,k,v);};}""")
+            load_file(tab,valid)
+            tab.get_by_text('Browser storage quota exceeded; prior records were not replaced. QA quota denial').wait_for()
+            assert raw(tab)==original
+        ctx.close()
     finally:
         server.shutdown(); server.server_close()
     b.close()
-print('Browser smoke passed: project economics, warnings, edit, sample isolation, persistence, backup/restore, mobile and serialized cross-tab writes, corrupt-data recovery and denied/stale recovery protection, stale/private export.')
+print('Browser smoke passed: project economics, warnings, edit, sample isolation, persistence, backup/restore, mobile and serialized cross-tab writes, corrupt-data recovery and denied/stale recovery protection, stale/private export and large UTF-8 backup round-trip.')

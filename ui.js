@@ -16,11 +16,11 @@ async function persist(next,expectedRaw=rawAtLoad,{recoverCorrupt=false}={}){
   if(storageState==='unavailable')throw Error('Browser storage is unavailable; changes were not saved.');
   if(storageState==='corrupt'&&!recoverCorrupt)throw Error('Saved records are unreadable. Restore a valid backup before editing.');
   if(!navigator.locks)throw Error('Safe record updates require a browser with Web Locks. Your existing readable records can still be exported.');
-  const validated=W.validate(next),raw=JSON.stringify(validated);
+  const validated=W.validate(next),raw=W.backupJSON(validated);
   await navigator.locks.request(STORAGE,()=>{
     if(rawAtLoad!==expectedRaw||localStorage.getItem(STORAGE)!==expectedRaw)throw Error('Saved records changed in another tab. Reload before making changes.');
     // A failed setItem must leave the old value and in-memory recovery state intact.
-    localStorage.setItem(STORAGE,raw);
+    try{localStorage.setItem(STORAGE,raw);}catch(err){if(err.name==='QuotaExceededError')throw Error('Browser storage quota exceeded; prior records were not replaced. '+err.message);throw err;}
     rawAtLoad=raw;data=validated;storageState='ready';
     $('#storage-warning').hidden=true;
   });
@@ -59,7 +59,7 @@ function openEditor(id){if(sample){announce('Exit example mode to add a real opp
 $('#record-form').addEventListener('submit',async e=>{e.preventDefault();if(mutating)return;mutating=true;try{const x=Object.fromEntries(new FormData(e.target));x.id=editing||crypto.randomUUID();const r=W.record(x);await persist({version:1,records:editing?data.records.map(q=>q.id===editing?r:q):[...data.records,r]});$('#editor').close();go('tracker');announce('Opportunity saved.');}catch(err){$('#record-error').textContent=err.message;}finally{mutating=false;}});
 $('#cancel-editor').addEventListener('click',()=>{if(!mutating)$('#editor').close();});
 $('#editor').addEventListener('cancel',e=>{if(mutating)e.preventDefault();});
-function download(snapshot){const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='open-workbench-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
+function download(snapshot){const blob=new Blob([W.backupJSON(snapshot)],{type:'application/json'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='open-workbench-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
 async function exportBackup(){
   if(sample)throw Error('Exit example mode before exporting your own records.');
   if(storageState!=='ready')throw Error('Original readable records are unavailable; refusing to export an empty substitute.');
@@ -81,7 +81,7 @@ async function restore(e){
   try{
     if(sample)throw Error('Exit example mode first.');
     if(storageState==='unavailable')throw Error('Browser storage is unavailable. Enable storage and reload before restoring a backup.');
-    if(f.size>5_000_000)throw Error('Backup exceeds 5 MB.');
+    if(f.size>W.backupByteLimit)throw Error('Backup exceeds 25 MB.');
     const next=W.validate(JSON.parse(await f.text()));
     const prompt=recoverCorrupt?'Replace the unreadable saved data with '+next.records.length+' validated backup records? This replacement cannot be undone.':'Replace your current records with '+next.records.length+' validated records? Export a backup first if needed.';
     if(confirm(prompt)){await persist(next,expectedRaw,{recoverCorrupt});render();announce('Backup restored.');}

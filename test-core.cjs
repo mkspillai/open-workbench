@@ -17,3 +17,19 @@ test('duplicate ids and malformed backup rejected',()=>{assert.throws(()=>W.vali
 test('text stored literally for safe rendering',()=>assert.equal(W.record({...r,notes:'<script>alert(1)</script>'}).notes,'<script>alert(1)</script>'));
 test('search and filters combine',()=>{assert.deepEqual(W.filter([r],'analyst','Applied','job'),[r]);assert.deepEqual(W.filter([r],'analyst','Offer','all'),[]);});
 test('dashboard does not count closed opportunities as overdue',()=>assert.deepEqual(W.metrics([r,{...r,id:'2',stage:'Closed'},{...r,id:'3',stage:'Interview',followup:''}],'2027-01-02'),{total:3,active:2,interviews:1,due:1}));
+
+test('backup serialization bounds worst-case escaped record text',()=>{
+  const long='\u0000'.repeat(3000),records=Array.from({length:1000},(_,i)=>({...r,id:String(i).padStart(100,'0'),title:'\u0000'.repeat(120),company:'\u0000'.repeat(120),notes:long}));
+  const x={version:1,records},raw=W.backupJSON(x);
+  assert.ok(Buffer.byteLength(raw,'utf8')>5_000_000);
+  assert.ok(Buffer.byteLength(raw,'utf8')<=W.backupByteLimit);
+  assert.deepEqual(W.validate(JSON.parse(raw)),x);
+  assert.ok(Buffer.byteLength(JSON.stringify(x,null,2),'utf8')<=W.backupByteLimit);
+});
+test('multibyte backups remain within shared byte bound and round-trip',()=>{
+  const x={version:1,records:Array.from({length:600},(_,i)=>({...r,id:String(i),notes:'漢'.repeat(3000)}))};
+  const raw=W.backupJSON(x);
+  assert.ok(Buffer.byteLength(raw,'utf8')>5_000_000);
+  assert.ok(Buffer.byteLength(raw,'utf8')<=W.backupByteLimit);
+  assert.deepEqual(W.validate(JSON.parse(raw)),x);
+});
