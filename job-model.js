@@ -87,7 +87,7 @@ const JobModel=(()=>{
   }
   function kind(s){
     const x=fold(s);
-    if(/\b(?:work authori[sz]ation|right to work|visa sponsorship|authorized to work|eligible to work|autorizacion (?:vigente )?para trabajar|permiso de trabajo|patrocinio (?:de )?visa)\b/.test(x))return 'work-authorization';
+    if(/\b(?:work authori[sz]ation|right to work|visa sponsorship|authori[sz]ed to work|eligible to work|autorizacion (?:vigente )?para trabajar|permiso de trabajo|patrocinio (?:de )?visa)\b/.test(x))return 'work-authorization';
     if(credentialTerms.test(x))return 'credential';
     if(/\b(?:availability|available|weekends?|travel|hours per week|night shift|disponibilidad|horario|viajes|turno|horas semanales)\b/.test(x))return 'availability';
     return 'experience-or-skill';

@@ -59,6 +59,14 @@ test('mixed priorities remain unclear rather than making a preference mandatory'
   assert.equal(row.designation,'unclear');
 });
 
+test('British work eligibility wording stays distinct from skills under benefits',()=>{
+  const posting='Benefits:\r\n• Applicants must be authorised to work in the UK.\r\n• Authorised to work locally.';
+  const rows=J.parsePosting(posting);
+  assert.deepEqual(rows.map(r=>[r.kind,r.designation]),[['work-authorization','required'],['work-authorization','unclear']]);
+  for(const r of rows)assert.equal(posting.slice(r.start,r.end),r.sourceSpan);
+  assert.equal(J.classifyKind('Authorised to approve invoices'),'experience-or-skill');
+});
+
 test('explicit applicant work authorization is retained under benefits',()=>{
   const s='Benefits:\n- Paid leave\n- Applicants must be authorized to work in the United States.';
   const rows=J.parsePosting(s);
