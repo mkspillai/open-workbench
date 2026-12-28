@@ -41,7 +41,7 @@ Requires Python 3 and Node.js; no runtime dependencies.
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:1ae9b1015c12cd64b4a645f61c2afd009566f34b0f1e55c8b53561c2fd7632c1 -->
+<!-- coderabbit-ai-generated-section:v1:a555915f1b4c589142cae945aa444796f660e0830d1ac300e8a9d43a8e0d43c2 -->
 
 ```sh
 python3 build.py
@@ -51,6 +51,8 @@ python3 test-security.py
 python3 smoke-test.py
 python3 test-private.py
 python3 test-hardening.py
+python3 test-tracker-opt-in.py
+node catalog-export.cjs --check
 python3 test-cross-browser.py --engine chromium
 python3 test-cross-browser.py --engine firefox
 python3 test-cross-browser.py --engine webkit
@@ -62,7 +64,7 @@ python3 test-guided-browser.py
 python3 test-cv-browser.py
 ```
 
-Tracker records containing fields this version does not recognize are protected from normal writes. Export the readable original before explicitly replacing it with a compatible backup. Some corrupt, oversized or malformed originals cannot be exported by the app; preserve the original browser data. Tracker notes remain unencrypted and can contain whatever a user enters.
+Tracker saving requires explicit unencrypted-storage consent for the current tab and resets on reload. Existing records remain readable and exportable without enabling saving; a confirmed restore also enables saving for that tab. Disabling saving does not delete stored records. Tracker records containing fields this version does not recognize are protected from normal writes. Export the readable original before explicitly replacing it with a compatible backup. Some corrupt, oversized or malformed originals cannot be exported by the app; preserve the original browser data. Tracker notes remain unencrypted and can contain whatever a user enters.
 
 See the [threat model](docs/open-workbench-threat-model.md) and [independent review checklist](docs/open-workbench-independent-review-checklist.md) for data flows, known limitations and outstanding manual checks. The [screening registry](docs/screening-research-registry.md), [learning catalog](docs/verified-learning-resource-catalog.md) and [future pathways proposal](docs/career-pathways-architecture.md) record source dates, current unknowns and maintenance responsibilities.
 

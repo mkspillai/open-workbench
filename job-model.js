@@ -93,6 +93,7 @@ const JobModel=(()=>{
   }
   function parsePosting(posting){
     if(typeof posting!=='string'||posting.length>maxPosting)throw Error('Use job text within 16,000 characters.');
+    if(/[\u202a-\u202e\u2066-\u2069]/u.test(posting))throw Error('Remove directional formatting controls from the job text before review. Your text remains in the field.');
     let designation='unclear';const criteria=[];
     // Offset indexes are UTF-16 code units, the same as String.slice and DOM text selection.
     for(const match of posting.matchAll(/[^\r\n]+/g)){

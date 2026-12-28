@@ -106,7 +106,7 @@ const Workbench = (() => {
     {id:'communication',provider:'OpenLearn (The Open University)',title:'Effective communication in the workplace',topics:['communication','service','sales','operations'],level:'intro',minutes:1440,credential:'free',award:'Free statement and eligible digital badge, not academic credit.',links:{en:'https://www.open.edu/openlearn/money-business/effective-communication-the-workplace'},why:'Work on clear communication, difficult conversations and professional relationships.',account:'Free account needed to claim the award.'},
     {id:'project',provider:'OpenLearn (The Open University)',title:'Project management: the start of the project journey',topics:['operations'],level:'advanced',minutes:2100,credential:'free',award:'Free statement of participation, not a professional certification or academic credit.',links:{en:'https://www.open.edu/openlearn/money-business/leadership-management/project-management-the-start-the-project-journey'},why:'Explore feasibility, risk, planning and project lifecycles.',account:'Free account needed to claim the award.'},
     {id:'agile',provider:'IBM SkillsBuild',title:'Agile Explorer',topics:['operations'],level:'intro',minutes:420,credential:'unknown',award:'Digital badge listed; assessment and credential fees not individually verified.',links:{en:'https://www.skillsbuild.org/digital-credentials',es:'https://www.skillsbuild.org/es/digital-credentials'},why:'Explore foundational project coordination and agile practices.',account:'A provider account is required for the learning activity; accepting a badge requires a Credly account.'},
-    {id:'cybersecurity',provider:'IBM SkillsBuild',title:'Cybersecurity Fundamentals',topics:['technology'],level:'intro',minutes:450,credential:'free',award:'Free digital credential after meeting provider requirements; catalog link.',links:{en:'https://www.skillsbuild.org/digital-credentials',es:'https://www.skillsbuild.org/es/digital-credentials'},why:'Find Cybersecurity Fundamentals in the credential catalog to explore security basics.',account:'Free account and completion requirements apply.'}
+    {id:'cybersecurity',provider:'IBM SkillsBuild',title:'Cybersecurity Fundamentals',topics:['technology'],level:'intro',minutes:450,credential:'unknown',award:'Digital credential listed; assessment and credential costs are not individually verified.',links:{en:'https://www.skillsbuild.org/digital-credentials',es:'https://www.skillsbuild.org/es/digital-credentials'},why:'Find Cybersecurity Fundamentals in the credential catalog to explore security basics.',account:'Free account and completion requirements apply.'}
   ].map(c=>({
     ...c,checked:['power-bi','cybersecurity','agile'].includes(c.id)?'2026-12-28':checked,
     latestAttempt:'2026-12-28',verification:['power-bi','cybersecurity','agile'].includes(c.id)?'verified-current':'previous-review-current-unavailable',
@@ -119,8 +119,8 @@ const Workbench = (() => {
     limitations:'Course completion does not replace professional experience, a degree, a license or an employer-required credential.'
   }));
   const regionalResources=[
-    {country:'CR',language:'es',title:'INA Costa Rica',url:'https://www.ina.ac.cr/BusquedaCursos/SitePages/Inicio.aspx',details:'Public vocational training; INA states its courses are free. Check course prerequisites, enrollment dates, places, and eligibility. Financial assistance may be available.',source:'https://www.ina.ac.cr/SitePages/Faq.aspx',checked},
-    {country:'IN',language:'en',title:'SWAYAM (India)',url:'https://swayam.gov.in/',details:'Free online course study; exams for certificates generally have a fee. Check course eligibility and dates. Use free study only if your budget is zero.',source:'https://swayam.gov.in/about',checked}
+    {country:'CR',language:'es',title:'INA Costa Rica',url:'https://www.ina.ac.cr/BusquedaCursos/SitePages/Inicio.aspx',details:'Public vocational training; INA states its courses are free. Check course prerequisites, enrollment dates, places, and eligibility. Financial assistance may be available.',source:'https://www.ina.ac.cr/SitePages/Faq.aspx',checked,verification:'previous-review-current-unavailable',latestAttempt:'2026-12-28'},
+    {country:'IN',language:'en',title:'SWAYAM (India)',url:'https://swayam.gov.in/',details:'Free online course study; exams for certificates generally have a fee. Check course eligibility and dates. Use free study only if your budget is zero.',source:'https://swayam.gov.in/about',checked,verification:'previous-review-current-unavailable',latestAttempt:'2026-12-28'}
   ];
   // Immutable public destinations only; private inputs are never added to links.
   function safeLearningURL(value){
@@ -138,6 +138,7 @@ const Workbench = (() => {
     return screeningSources.map(s=>({...s,stale:now<s.checked||now>s.due}));
   }
   function learningRecords(){return learningCatalog.map(c=>({...c,topics:[...c.topics],links:{...c.links},...(c.minutesByLanguage?{minutesByLanguage:{...c.minutesByLanguage}}:{})}));}
+  function learningRegions(){return regionalResources.map(r=>({...r}));}
   function learningMatches(profile,now){
     const {topic,language,level,country,awardOnly}=profile||{};
     if(!Object.hasOwn(learningTopics,topic)||!['en','es'].includes(language)||!['new','experienced'].includes(level)||!['CR','IN','US','GB','EU','LATAM','other','unspecified'].includes(country)||typeof awardOnly!=='boolean')throw Error('Choose valid learning preferences.');
@@ -148,7 +149,7 @@ const Workbench = (() => {
     const priority=c=>level==='new'?({intro:0,intermediate:1,advanced:2})[c.level]:({intermediate:0,advanced:1,intro:2})[c.level];
     matches.sort((a,b)=>priority(a)-priority(b)||(a.minutes??Infinity)-(b.minutes??Infinity)||a.id.localeCompare(b.id));
     const regionalCandidates=regionalResources.filter(c=>c.country===country&&c.language===language&&!awardOnly&&safeLearningURL(c.url)&&safeLearningURL(c.source));
-    return {courses:matches,regional:regionalCandidates.filter(fresh).map(c=>({...c,verification:'previous-review-current-unavailable',latestAttempt:'2026-12-28'})),stale:(candidates.length+regionalCandidates.length)>0&&![...candidates,...regionalCandidates].some(fresh)};
+    return {courses:matches,regional:regionalCandidates.filter(fresh).map(c=>({...c})),stale:(candidates.length+regionalCandidates.length)>0&&![...candidates,...regionalCandidates].some(fresh)};
   }
   // This closure intentionally has no dependency on browser storage, network or DOM.
   const privateTextLimit=16000;
@@ -167,6 +168,6 @@ const Workbench = (() => {
     }
     return Object.freeze({replaceDraft,counts,hasText,clear,exportText});
   }
-  return {currencies,stages,checks,evaluate,risks,record,validate,hasUnknownTrackerFields,wellFormedText,backupJSON,backupByteLimit,filter,metrics,learningTopics,learningMatches,learningRecords,safeLearningURL,screeningRegistry,privateTextLimit,createPrivateSession};
+  return {currencies,stages,checks,evaluate,risks,record,validate,hasUnknownTrackerFields,wellFormedText,backupJSON,backupByteLimit,filter,metrics,learningTopics,learningMatches,learningRecords,learningRegions,safeLearningURL,screeningRegistry,privateTextLimit,createPrivateSession};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Workbench;

@@ -10,7 +10,7 @@ const jobNotes={conditional:'Conditional wording: confirm when the condition app
 function jobClear(){jobReviewState=null;jobRender();}
 // Retain a prior review in memory, but never display or export it while its
 // source inputs differ. Exact restoration makes the existing review usable again.
-function jobInvalidate(){if(jobReviewState){if(!jobInputsMatch())jobDiscardDevelopment(true);jobReviewState.suspended=!jobInputsMatch();jobRender();}}
+function jobInvalidate(){if(jobReviewState){const suspended=!jobInputsMatch();if(suspended===jobReviewState.suspended)return;if(suspended)jobDiscardDevelopment(true);jobReviewState.suspended=suspended;jobRender();}}
 function jobSuspend(){if(jobReviewState){jobDiscardDevelopment(true);jobReviewState.suspended=true;jobRender();}}
 function jobRender(){
   const root=$('#job-review');if(!root)return;
@@ -122,7 +122,7 @@ function jobReport(){
     if(['documented','partial','transferable'].includes(r.status)&&!facts.length)throw Error('Select confirmed CV evidence for each documented, partial or transferable assessment.');
     if(facts.some(f=>!Object.hasOwn(jobEvidenceRoles,r.evidenceRoles[f.id]||'unclassified')))throw Error('Review the role of each selected CV entry.');
     if(r.status==='documented'&&facts.length&&facts.every(f=>r.evidenceRoles[f.id]==='limiting'))throw Error('Only limiting evidence is selected. Choose a different assessment or add supporting evidence.');
-    if(r.status==='documented'&&JobModel.requiresCompletedCredential(r.sourceSpan)&&facts.length&&facts.every(f=>f.group==='education'&&f.educationStatus==='in-progress'))throw Error('In-progress study alone cannot confirm a completed credential. Choose partial evidence or clarify.');
+    if(r.status==='documented'&&JobModel.requiresCompletedCredential(r.sourceSpan)&&facts.some(f=>f.group==='education'&&f.educationStatus==='in-progress')&&!facts.some(f=>!(f.group==='education'&&f.educationStatus==='in-progress')&&r.evidenceRoles[f.id]==='supporting'))throw Error('In-progress study alone cannot confirm a completed credential. Choose partial evidence or identify another relevant supporting entry.');
     if(typeof r.note!=='string'||r.note.length>500||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(r.note))throw Error('Keep explanations within 500 characters and remove unsupported control characters.');
     if(r.status==='not-applicable'&&!r.note.trim())throw Error('Explain why the requirement is not applicable before producing the report.');
     if(r.status!=='unreviewed'&&r.noteNeedsReview)throw Error('Review the previous explanation after the requirement or evidence changed, or clear it.');

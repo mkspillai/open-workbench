@@ -142,3 +142,26 @@ test('screening source registry expires independently and excludes future dates'
  assert.ok(W.screeningRegistry('2027-01-29').every(s=>s.stale));assert.ok(W.screeningRegistry('2026-12-27').every(s=>s.stale));
  assert.throws(()=>W.screeningRegistry('bad'));
 });
+
+test('IBM cybersecurity badge fee is unverified and never advertised as a confirmed free award',()=>{
+ const c=W.learningRecords().find(x=>x.id==='cybersecurity');
+ assert.equal(c.credential,'unknown');assert.match(c.award,/unverified|not individually verified/i);assert.match(c.assessment,/not independently verified/i);
+ assert.equal(learn({topic:'technology',awardOnly:true}).courses.some(x=>x.id==='cybersecurity'),false);
+ assert.equal(learn({topic:'technology',awardOnly:false}).courses.some(x=>x.id==='cybersecurity'),true);
+});
+
+test('packaged learning catalog matches canonical runtime records and detects drift',()=>{
+ const fs=require('node:fs'),C=require('./catalog-export.cjs');
+ const doc=fs.readFileSync(require('node:path').join(__dirname,'docs/verified-learning-resource-catalog.md'),'utf8');
+ assert.equal(C.check(doc),true);
+ assert.doesNotMatch(doc,/-->[-#]/);assert.match(doc,/^## Regional public directories$/m);
+ assert.equal(C.check(doc.replace('Digital credential listed; assessment and credential costs are not individually verified.','Free credential.')),false);
+ const data=C.snapshot();assert.deepEqual(data.courses,W.learningRecords());assert.deepEqual(data.regional,W.learningRegions());
+});
+
+test('regional runtime results and exported records share one verification source',()=>{
+ const canonical=W.learningRegions().find(r=>r.country==='CR'&&r.language==='es');
+ const result=learn({country:'CR',language:'es'}).regional.find(r=>r.title===canonical.title);
+ assert.deepEqual(result,canonical);
+ assert.equal(canonical.verification,'previous-review-current-unavailable');assert.equal(canonical.latestAttempt,'2026-12-28');
+});

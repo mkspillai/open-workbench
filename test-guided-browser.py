@@ -96,6 +96,7 @@ class GuidedCV(unittest.TestCase):
         text=self.cv.locator('.cv-preview').inner_text()
         self.assertIn('trusted local viewer',self.cv.inner_text())
         self.assertIn('local text editor',self.cv.inner_text())
+        self.assertIn('PDF accessibility tags may be missing',self.cv.inner_text())
         self.assertIn('Helped organize a sign-in table',text);self.assertIn('Visitors knew where to go',text)
         self.assertNotIn('%',text);self.assertNotIn('Completed',text)
         with self.page.expect_download() as downloaded:self.click('Download CV text')
@@ -294,5 +295,19 @@ class GuidedCV(unittest.TestCase):
         self.next();self.click('Confirm entry');self.preview()
         self.assertIn('Organizing supplies',self.cv.locator('.cv-preview').inner_text())
         self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+
+    def test_control_boundaries_have_non_text_contrast(self):
+        def contrast(locator):
+            return locator.evaluate("""el=>{
+              const s=getComputedStyle(el),parse=x=>x.match(/\\d+/g).slice(0,3).map(Number),lum=rgb=>{
+                const c=rgb.map(x=>x/255).map(x=>x<=0.04045?x/12.92:Math.pow((x+0.055)/1.055,2.4));
+                return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+              const a=lum(parse(s.borderTopColor)),b=lum(parse(s.backgroundColor));return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+            }""")
+        self.assertGreaterEqual(contrast(self.page.locator('#private-profile')),3)
+        self.assertGreaterEqual(contrast(self.page.get_by_role('button',name='Clear private workspace')),3)
+        self.page.get_by_role('button',name='Data & privacy',exact=True).click()
+        self.assertGreaterEqual(contrast(self.page.get_by_role('button',name='Clear tracker records')),3)
+
 
 if __name__=='__main__':unittest.main()

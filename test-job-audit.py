@@ -543,4 +543,43 @@ class JobReviewAudit(unittest.TestCase):
         allowed=link.evaluate("""el=>{let wasPrevented;document.addEventListener('click',e=>{wasPrevented=e.defaultPrevented;e.preventDefault()},{once:true});el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));return !wasPrevented}""")
         self.assertTrue(allowed);self.assertGreater(self.review.locator('#job-learning a').count(),0)
 
+    def test_in_progress_credential_with_limiting_or_unclassified_other_evidence(self):
+        self.field.fill('Required qualifications:\n- Completed certification.')
+        self.accept_dialogs=True;self.review.get_by_role('button',name='Review job text').click()
+        self.row().get_by_label('Confirmed CV evidence').select_option('cv3')
+        self.row().get_by_label('Role of selected entry 1').select_option('supporting')
+        self.row().get_by_label('Confirmed CV evidence').select_option('cv2')
+        self.row().get_by_label('Role of selected entry 2').select_option('limiting')
+        self.row().get_by_label('Your assessment').select_option('documented')
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('In-progress study alone cannot confirm',self.review.locator('#job-error').inner_text())
+        self.row().get_by_label('Role of selected entry 2').select_option('unclassified')
+        self.row().get_by_label('Your assessment').select_option('documented')
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('In-progress study alone cannot confirm',self.review.locator('#job-error').inner_text())
+        self.row().get_by_label('Your assessment').select_option('partial')
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('does not establish a completed credential',self.review.locator('#job-report').inner_text())
+
+    def test_directional_control_job_text_is_preserved_and_report_blocked(self):
+        posting='Required qualifications:\n- Experience with \u202eCRM\u202c.'
+        self.field.fill(posting);self.accept_dialogs=True
+        self.review.get_by_role('button',name='Review job text').click()
+        self.assertEqual(self.field.input_value(),posting)
+        self.assertIn('directional formatting',self.review.locator('#job-error').inner_text().lower())
+        self.assertEqual(self.review.locator('#job-report').count(),0)
+
+
+    def test_repeated_stale_input_renders_only_on_suspend_and_restore(self):
+        self.assess()
+        self.page.evaluate("""()=>{window.s6RenderCount=0;const original=jobRender;jobRender=function(...args){window.s6RenderCount++;return original(...args);};}""")
+        for n in range(10):
+            self.field.evaluate("(el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));}",POSTING+' changed '+str(n))
+            self.assertEqual(self.review.locator('fieldset').count(),0)
+        self.assertEqual(self.page.evaluate('window.s6RenderCount'),1)
+        self.field.evaluate("(el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));}",POSTING)
+        self.assertEqual(self.page.evaluate('window.s6RenderCount'),2)
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'documented')
+
+
 if __name__=='__main__': unittest.main()

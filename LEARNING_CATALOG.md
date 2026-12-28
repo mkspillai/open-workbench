@@ -1,4 +1,10 @@
-# Free learning catalog (prototype)
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ca0c9e1977199dc8be6e6ff6722837a41b467e251334b3f7edd837997c476072 -->
+
+# Historical M02 learning source notes
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Source review date: 2026-12-27. This is a small manually curated starter catalog, not a comprehensive global database or an enrollment guarantee. A course must have evidence of zero tuition; a credential is free only if the provider says so. Some providers require a free account. Internet, devices, travel, and optional exams are not included. Unknown credential fees are never called free. Links use provider sites, no tracking codes or personal queries. No paid course recommendations.
 

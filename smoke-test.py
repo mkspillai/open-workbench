@@ -106,6 +106,7 @@ with sync_playwright() as p:
         ctx=b.new_context()
         first=ctx.new_page(); second=ctx.new_page()
         for tab,title in [(first,'First tab'),(second,'Stale tab')]:
+            tab.on('dialog',lambda d:d.accept())  # Explicitly enable unencrypted tracker saving in each tab.
             tab.goto(url)
             tab.get_by_role('button',name='Add opportunity').first.click()
             tab.get_by_label('Opportunity title').fill(title)

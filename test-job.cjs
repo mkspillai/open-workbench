@@ -145,3 +145,9 @@ test('experience duration wording receives a review prompt without inferring yea
   for(const source of ['CRM experience.','Started in 2020.','Version 2.0.'])assert.equal(J.mentionsDuration(source),false,source);
   assert.throws(()=>J.mentionsDuration(null));
 });
+
+test('directional formatting controls in job input are rejected without changing ordinary text',()=>{
+ for(const control of ['\u202a','\u202e','\u2066','\u2069'])assert.throws(()=>J.parsePosting('Required:\n- '+control+'Excel'),/directional formatting/i);
+ const text='Required qualifications:\n- Comunicación y Excel.';
+ const rows=J.parsePosting(text);assert.equal(rows[0].sourceSpan,'Comunicación y Excel.');
+});
