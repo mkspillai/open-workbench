@@ -15,6 +15,39 @@ with sync_playwright() as p:
     page.on('dialog',lambda d:d.accept())
     page.goto((Path(__file__).parent/'index.html').as_uri())
     page.get_by_role('heading',name='Find better work').wait_for()
+    # Fixed date keeps the catalog freshness test independent of CI clock.
+    page.clock.set_fixed_time(__import__('datetime').datetime(2026,12,27,12))
+    outbound=[]
+    page.on('request',lambda req:outbound.append(req.url) if req.url.startswith(('http://','https://')) else None)
+    before=page.evaluate('JSON.stringify(localStorage)')
+    page.get_by_role('button',name='Free learning').click()
+    page.get_by_label('Course language').select_option('es')
+    page.get_by_label('Country (optional)').select_option('CR')
+    page.set_viewport_size({'width':390,'height':844})
+    goal=page.get_by_label('Learning goal')
+    goal.focus()
+    page.keyboard.press('Tab')
+    submit=page.get_by_role('button',name='Find free resources')
+    assert submit.evaluate('(el)=>document.activeElement===el')
+    page.keyboard.press('Enter')
+    page.get_by_role('heading',name='Inbound Sales').wait_for()
+    assert page.evaluate('document.documentElement.scrollWidth === window.innerWidth')
+    page.get_by_role('heading',name='INA Costa Rica').wait_for()
+    assert page.get_by_role('link',name='Open free course or catalog').count()==2
+    assert page.evaluate('JSON.stringify(localStorage)')==before
+    assert not outbound,outbound
+    page.get_by_label('Target skill').select_option('data')
+    page.get_by_label('Learning goal').select_option('award')
+    page.get_by_role('button',name='Find free resources').click()
+    page.get_by_text('No matching confirmed free courses',exact=False).wait_for()
+    assert not page.get_by_role('heading',name='INA Costa Rica').is_visible()
+    reset=page.get_by_role('button',name='Clear preferences')
+    reset.focus()
+    page.keyboard.press('Enter')
+    assert page.locator('#learning-results').inner_text()==''
+    assert page.evaluate('JSON.stringify(localStorage)')==before
+    assert not outbound,outbound
+    page.set_viewport_size({'width':1280,'height':900})
     page.get_by_role('button',name='Freelance calculator').click()
     page.locator('#estimate').get_by_text('USD 17.50').wait_for()
     page.get_by_label('Gross project pay').fill('500')

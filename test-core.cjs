@@ -40,3 +40,46 @@ test('follow-up dates require a real positive year and valid calendar date',()=>
   for(const followup of ['','0001-01-01','2000-02-29','2028-02-29','9999-12-31'])assert.equal(W.record({...r,followup}).followup,followup);
   assert.throws(()=>W.validate({version:1,records:[{...r,followup:'0000-01-01'}]}),/Invalid follow-up date/);
 });
+
+const learn=(overrides={},day='2026-12-27')=>W.learningMatches({topic:'sales',language:'en',country:'unspecified',level:'new',awardOnly:false,...overrides},day);
+test('learning advisor matches topic and direct language links at zero tuition',()=>{
+ const r=learn({language:'es',country:'CR'});
+ assert.deepEqual(r.courses.map(c=>c.id),['inbound','inbound-sales']);
+ assert.ok(r.courses.every(c=>c.studyCost===0&&c.url.includes('/es/')));
+ assert.deepEqual(r.regional.map(c=>c.title),['INA Costa Rica']);
+});
+test('credential-only preference excludes paid or unverified credentials and regional catalogs',()=>{
+ assert.equal(learn({topic:'data',awardOnly:true}).courses.length,0);
+ assert.equal(learn({topic:'data'}).courses[0].credential,'paid');
+ assert.equal(learn({country:'CR',language:'es',awardOnly:true}).regional.length,0);
+ assert.ok(learn({topic:'service',awardOnly:true}).courses.every(c=>c.credential==='free'));
+});
+test('regional leads require selected country and language',()=>{
+ assert.equal(learn().regional.length,0);
+ assert.equal(learn({country:'CR',language:'en'}).regional.length,0);
+ assert.equal(learn({country:'IN'}).regional[0].title,'SWAYAM (India)');
+ assert.equal(learn({country:'IN',awardOnly:true}).regional.length,0);
+});
+test('beginner and experienced learning fit changes result order',()=>{
+ assert.equal(learn({topic:'operations'}).courses[0].id,'communication');
+ assert.equal(learn({topic:'operations',level:'experienced'}).courses[0].id,'project');
+});
+test('stale and future-check catalog fails closed',()=>{
+ for(const day of ['2027-03-28','2026-12-26']){
+ const r=learn({country:'IN'},day);assert.equal(r.stale,true);assert.equal(r.courses.length,0);assert.equal(r.regional.length,0);}
+});
+test('unsupported preferences rejected and no-language matches remain empty',()=>{
+ assert.throws(()=>learn({topic:'__proto__'}));
+ assert.throws(()=>learn({awardOnly:'true'}));
+ assert.equal(learn({topic:'communication',language:'es'}).courses.length,0);
+});
+
+test('duration and ordering use the verified course language; canonical links',()=>{
+ const en=learn({topic:'marketing'}).courses,es=learn({topic:'marketing',language:'es'}).courses;
+ assert.deepEqual(en.map(c=>[c.id,c.minutes]),[['inbound',165],['marketing',204]]);
+ assert.deepEqual(es.map(c=>[c.id,c.minutes]),[['inbound',160],['marketing',345]]);
+ assert.equal(learn({language:'es'}).courses.find(c=>c.id==='inbound-sales').minutes,201);
+ assert.equal(learn({topic:'data',language:'es'}).courses[0].minutes,87);
+ assert.equal(learn({topic:'data'}).courses[0].url,'https://learn.microsoft.com/en-us/training/paths/data-analytics-microsoft/');
+ assert.equal(learn({language:'es',country:'CR'}).regional[0].url,'https://www.ina.ac.cr/BusquedaCursos/SitePages/Inicio.aspx');
+});
