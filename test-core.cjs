@@ -33,3 +33,10 @@ test('multibyte backups remain within shared byte bound and round-trip',()=>{
   assert.ok(Buffer.byteLength(raw,'utf8')<=W.backupByteLimit);
   assert.deepEqual(W.validate(JSON.parse(raw)),x);
 });
+
+test('follow-up dates require a real positive year and valid calendar date',()=>{
+  for(const followup of ['0000-01-01','0000-02-29','2027-02-29','2027-04-31'])assert.throws(()=>W.record({...r,followup}),/Invalid follow-up date/);
+  assert.throws(()=>W.record({...r,followup:'10000-01-01'}));
+  for(const followup of ['','0001-01-01','2000-02-29','2028-02-29','9999-12-31'])assert.equal(W.record({...r,followup}).followup,followup);
+  assert.throws(()=>W.validate({version:1,records:[{...r,followup:'0000-01-01'}]}),/Invalid follow-up date/);
+});

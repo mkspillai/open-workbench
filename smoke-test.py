@@ -208,6 +208,19 @@ with sync_playwright() as p:
         tab.reload()
         tab.get_by_role('button',name='Application tracker').click()
         tab.get_by_role('heading',name='Recovered job').wait_for()
+        # An old year-0000 record must not be silently cleared or normalized.
+        legacy=json.dumps({"version":1,"records":[dict(recovered['records'][0],followup='0000-01-01')]})
+        tab.evaluate("(v)=>localStorage.setItem('open-workbench.v1',v)",legacy)
+        tab.reload()
+        tab.locator('#storage-warning').wait_for()
+        tab.get_by_role('button',name='Data & privacy').click()
+        before=len(prompts)
+        load_file(tab,legacy.encode())
+        tab.get_by_text('Invalid follow-up date.').wait_for()
+        assert raw(tab)==legacy and len(prompts)==before
+        load_file(tab,valid)
+        tab.get_by_text('Backup restored.').wait_for()
+        assert json.loads(raw(tab))==recovered
         ctx.close()
         # A valid browser-stored multibyte backup exceeding the old 5 MB byte cap
         # must round-trip, while oversized malformed files and failed writes do not replace it.

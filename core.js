@@ -47,7 +47,7 @@ const Workbench = (() => {
   }
   function date(x){
     if(x==='')return x;
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(x)||!Number.isFinite(Date.parse(x))||new Date(x).toISOString().slice(0,10)!==x)throw Error('Invalid follow-up date.');
+    if(x.startsWith('0000-')||!/^\d{4}-\d{2}-\d{2}$/.test(x)||!Number.isFinite(Date.parse(x))||new Date(x).toISOString().slice(0,10)!==x)throw Error('Invalid follow-up date.');
     return x;
   }
   function record(x){
