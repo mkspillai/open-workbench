@@ -1,5 +1,8 @@
 'use strict';
 const Workbench = (() => {
+  // 1000 records × at most 3890 input UTF-16 code units × 6 JSON bytes,
+  // plus field names, delimiters and legacy pretty-print overhead: below 25 MB.
+  const backupByteLimit=25_000_000;
   const currencies = ['USD','EUR','GBP','CAD','AUD','CRC','INR'];
   const stages = ['Saved','Applied','Interview','Offer','Closed'];
   const checks = [
@@ -44,7 +47,7 @@ const Workbench = (() => {
   }
   function date(x){
     if(x==='')return x;
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(x)||!Number.isFinite(Date.parse(x))||new Date(x).toISOString().slice(0,10)!==x)throw Error('Invalid follow-up date.');
+    if(x.startsWith('0000-')||!/^\d{4}-\d{2}-\d{2}$/.test(x)||!Number.isFinite(Date.parse(x))||new Date(x).toISOString().slice(0,10)!==x)throw Error('Invalid follow-up date.');
     return x;
   }
   function record(x){
@@ -62,6 +65,11 @@ const Workbench = (() => {
     const records=raw.records.map(record);
     if(new Set(records.map(r=>r.id)).size!==records.length)throw Error('Duplicate opportunity IDs.');
     return {version:1,records};
+  }
+  function backupJSON(input){
+    const raw=JSON.stringify(validate(input));
+    if(new TextEncoder().encode(raw).length>backupByteLimit)throw Error('Backup exceeds 25 MB.');
+    return raw;
   }
   function filter(records,query,stage,type){
     const q=String(query??'').trim().toLowerCase();
@@ -95,6 +103,6 @@ const Workbench = (() => {
     matches.sort((a,b)=>priority(a)-priority(b)||(a.minutes??Infinity)-(b.minutes??Infinity)||a.id.localeCompare(b.id));
     return {courses:matches.map(c=>({...c,url:c.links[language]})),regional:regionalResources.filter(c=>fresh(c)&&c.country===country&&c.language===language&&!awardOnly),stale:!fresh({checked})};
   }
-  return {currencies,stages,checks,evaluate,risks,record,validate,filter,metrics,learningTopics,learningMatches};
+  return {currencies,stages,checks,evaluate,risks,record,validate,backupJSON,backupByteLimit,filter,metrics,learningTopics,learningMatches};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Workbench;

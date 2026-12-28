@@ -18,6 +18,29 @@ test('text stored literally for safe rendering',()=>assert.equal(W.record({...r,
 test('search and filters combine',()=>{assert.deepEqual(W.filter([r],'analyst','Applied','job'),[r]);assert.deepEqual(W.filter([r],'analyst','Offer','all'),[]);});
 test('dashboard does not count closed opportunities as overdue',()=>assert.deepEqual(W.metrics([r,{...r,id:'2',stage:'Closed'},{...r,id:'3',stage:'Interview',followup:''}],'2027-01-02'),{total:3,active:2,interviews:1,due:1}));
 
+test('backup serialization bounds worst-case escaped record text',()=>{
+  const long='\u0000'.repeat(3000),records=Array.from({length:1000},(_,i)=>({...r,id:String(i).padStart(100,'0'),title:'\u0000'.repeat(120),company:'\u0000'.repeat(120),notes:long}));
+  const x={version:1,records},raw=W.backupJSON(x);
+  assert.ok(Buffer.byteLength(raw,'utf8')>5_000_000);
+  assert.ok(Buffer.byteLength(raw,'utf8')<=W.backupByteLimit);
+  assert.deepEqual(W.validate(JSON.parse(raw)),x);
+  assert.ok(Buffer.byteLength(JSON.stringify(x,null,2),'utf8')<=W.backupByteLimit);
+});
+test('multibyte backups remain within shared byte bound and round-trip',()=>{
+  const x={version:1,records:Array.from({length:600},(_,i)=>({...r,id:String(i),notes:'漢'.repeat(3000)}))};
+  const raw=W.backupJSON(x);
+  assert.ok(Buffer.byteLength(raw,'utf8')>5_000_000);
+  assert.ok(Buffer.byteLength(raw,'utf8')<=W.backupByteLimit);
+  assert.deepEqual(W.validate(JSON.parse(raw)),x);
+});
+
+test('follow-up dates require a real positive year and valid calendar date',()=>{
+  for(const followup of ['0000-01-01','0000-02-29','2027-02-29','2027-04-31'])assert.throws(()=>W.record({...r,followup}),/Invalid follow-up date/);
+  assert.throws(()=>W.record({...r,followup:'10000-01-01'}));
+  for(const followup of ['','0001-01-01','2000-02-29','2028-02-29','9999-12-31'])assert.equal(W.record({...r,followup}).followup,followup);
+  assert.throws(()=>W.validate({version:1,records:[{...r,followup:'0000-01-01'}]}),/Invalid follow-up date/);
+});
+
 const learn=(overrides={},day='2026-12-27')=>W.learningMatches({topic:'sales',language:'en',country:'unspecified',level:'new',awardOnly:false,...overrides},day);
 test('learning advisor matches topic and direct language links at zero tuition',()=>{
  const r=learn({language:'es',country:'CR'});
