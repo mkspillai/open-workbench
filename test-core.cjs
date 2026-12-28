@@ -73,3 +73,13 @@ test('unsupported preferences rejected and no-language matches remain empty',()=
  assert.throws(()=>learn({awardOnly:'true'}));
  assert.equal(learn({topic:'communication',language:'es'}).courses.length,0);
 });
+
+test('duration and ordering use the verified course language; canonical links',()=>{
+ const en=learn({topic:'marketing'}).courses,es=learn({topic:'marketing',language:'es'}).courses;
+ assert.deepEqual(en.map(c=>[c.id,c.minutes]),[['inbound',165],['marketing',204]]);
+ assert.deepEqual(es.map(c=>[c.id,c.minutes]),[['inbound',160],['marketing',345]]);
+ assert.equal(learn({language:'es'}).courses.find(c=>c.id==='inbound-sales').minutes,201);
+ assert.equal(learn({topic:'data',language:'es'}).courses[0].minutes,87);
+ assert.equal(learn({topic:'data'}).courses[0].url,'https://learn.microsoft.com/en-us/training/paths/data-analytics-microsoft/');
+ assert.equal(learn({language:'es',country:'CR'}).regional[0].url,'https://www.ina.ac.cr/BusquedaCursos/SitePages/Inicio.aspx');
+});
