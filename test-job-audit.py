@@ -374,4 +374,173 @@ class JobReviewAudit(unittest.TestCase):
     def test_review_rerender_preserves_meaningful_keyboard_focus(self):
         self.assertTrue(self.review.locator('h2').evaluate('(el)=>document.activeElement===el'))
 
+    def test_development_plan_select_dismiss_and_report(self):
+        self.row(0).get_by_label('Your assessment').select_option('missing')
+        self.row(0).get_by_label('Next action').select_option('clarify')
+        self.row(0).get_by_label('Development plan choice').select_option('include')
+        self.row(1).get_by_label('Your assessment').select_option('confirm')
+        self.row(1).get_by_label('Next action').select_option('eligibility')
+        self.row(1).get_by_label('Development plan choice').select_option('dismiss')
+        # Changing the second requirement clears prior plan choices, so reconfirm.
+        self.row(0).get_by_label('Development plan choice').select_option('include')
+        self.review.get_by_role('button',name='Show development plan').click()
+        plan=self.review.locator('#job-plan').inner_text()
+        self.assertIn('Clarify existing experience',plan);self.assertIn('CRM experience',plan)
+        self.assertNotIn('Check an eligibility condition',plan)
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('Development plan',self.review.locator('#job-report').inner_text())
+        self.row(0).get_by_label('Development plan choice').select_option('dismiss')
+        self.assertEqual(self.review.locator('#job-plan').inner_text(),'')
+        self.review.get_by_role('button',name='Show development plan').click()
+        self.assertIn('Choose an action',self.review.locator('#job-error').inner_text())
+
+    def test_explicit_learning_selection_is_private_and_preference_changes_clear_it(self):
+        before=self.page.evaluate("JSON.stringify({local:localStorage,session:sessionStorage,cookies:document.cookie})")
+        requests=[];self.page.on('request',lambda req:requests.append(req.url))
+        self.row(0).get_by_label('Your assessment').select_option('missing')
+        self.row(0).get_by_label('Next action').select_option('develop')
+        self.review.get_by_label('Requirement you want to learn for').select_option(index=1)
+        self.review.locator('#job-topic').select_option('data')
+        self.review.locator('#job-country').select_option('US')
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').check()
+        self.review.get_by_role('button',name='Find free study').click()
+        self.assertIn('cannot replace required experience',self.review.locator('#job-learning').inner_text())
+        self.assertIn('eligibility is unverified',self.review.locator('#job-learning').inner_text())
+        self.review.get_by_role('button',name='Select Get started with Microsoft data analytics for plan').click()
+        self.row(0).get_by_label('Development plan choice').select_option('include')
+        self.review.get_by_role('button',name='Show development plan').click()
+        self.assertIn('Selected study (optional)',self.review.locator('#job-plan').inner_text())
+        self.assertNotIn('CRM experience',self.review.locator('#job-learning a').first.get_attribute('href'))
+        self.review.locator('#job-country').select_option('EU')
+        self.assertEqual(self.review.locator('#job-learning').inner_text(),'')
+        self.assertEqual(self.review.locator('#job-plan').inner_text(),'')
+        self.assertEqual(self.row(0).get_by_label('Development plan choice').input_value(),'undecided')
+        self.assertIn('cleared after preferences changed',self.review.locator('#job-status').inner_text())
+        self.assertEqual(requests,[])
+        self.assertEqual(self.page.evaluate("JSON.stringify({local:localStorage,session:sessionStorage,cookies:document.cookie})"),before)
+
+    def test_eligibility_condition_does_not_offer_course(self):
+        self.row(1).get_by_label('Your assessment').select_option('missing')
+        self.review.get_by_label('Requirement you want to learn for').select_option(index=1)
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').check()
+        self.review.get_by_role('button',name='Find free study').click()
+        self.assertIn('cannot establish this eligibility',self.review.locator('#job-error').inner_text())
+        self.assertEqual(self.review.locator('#job-learning a').count(),0)
+
+    def test_credential_condition_not_bypassed_by_reclassifying(self):
+        self.accept_dialogs=True;self.field.fill('Required qualifications:\n- Completed degree.')
+        self.review.get_by_role('button',name='Review job text').click()
+        self.row().get_by_label('Requirement type (check suggestion)').select_option('experience-or-skill')
+        self.row().get_by_label('Your assessment').select_option('missing')
+        self.review.get_by_label('Requirement you want to learn for').select_option(index=1)
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').check()
+        self.review.get_by_role('button',name='Find free study').click()
+        self.assertIn('cannot establish this eligibility',self.review.locator('#job-error').inner_text())
+        self.assertEqual(self.review.locator('#job-learning a').count(),0)
+
+    def test_review_restore_does_not_restore_old_plan(self):
+        self.row().get_by_label('Your assessment').select_option('missing')
+        self.row().get_by_label('Next action').select_option('wording')
+        self.row().get_by_label('Development plan choice').select_option('include')
+        self.review.get_by_role('button',name='Show development plan').click()
+        self.assertIn('Improve CV wording',self.review.locator('#job-plan').inner_text())
+        self.field.fill(POSTING+' changed');self.field.fill(POSTING)
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'missing')
+        self.assertEqual(self.row().get_by_label('Development plan choice').input_value(),'undecided')
+        self.assertEqual(self.review.locator('#job-plan').inner_text(),'')
+
+    def test_evidence_change_invalidates_plan(self):
+        self.assess();self.row().get_by_label('Next action').select_option('project')
+        self.row().get_by_label('Development plan choice').select_option('include')
+        self.review.get_by_role('button',name='Show development plan').click()
+        self.assertIn('Practical evidence-building projects',self.review.locator('#job-plan').inner_text())
+        self.row().get_by_label('Role of selected entry 1').select_option('limiting')
+        self.assertEqual(self.review.locator('#job-plan').inner_text(),'')
+        self.assertEqual(self.row().get_by_label('Development plan choice').input_value(),'undecided')
+
+
+    def test_in_progress_qualification_can_be_planned_without_claiming_completion(self):
+        self.accept_dialogs=True;self.field.fill('Required qualifications:\n- Completed certification.')
+        self.review.get_by_role('button',name='Review job text').click()
+        self.row().get_by_label('Confirmed CV evidence').select_option('cv3')
+        self.row().get_by_label('Your assessment').select_option('partial')
+        self.row().get_by_label('Next action').select_option('complete')
+        self.row().get_by_label('Development plan choice').select_option('include')
+        self.review.get_by_role('button',name='Show development plan').click()
+        self.assertIn('finish an unfinished qualification',self.review.locator('#job-plan').inner_text())
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('does not establish a completed credential',self.review.locator('#job-report').inner_text())
+
+    def test_eligibility_cannot_be_planned_as_a_training_fix(self):
+        self.row(1).get_by_label('Your assessment').select_option('missing')
+        self.row(1).get_by_label('Next action').select_option('develop')
+        self.row(1).get_by_label('Development plan choice').select_option('include')
+        self.review.get_by_role('button',name='Show development plan').click()
+        self.assertIn('short course cannot establish',self.review.locator('#job-error').inner_text())
+        self.assertEqual(self.review.locator('#job-plan').inner_text(),'')
+
+
+    def test_selected_course_expires_before_report_or_plan_export(self):
+        self.row().get_by_label('Your assessment').select_option('missing')
+        self.review.get_by_label('Requirement you want to learn for').select_option(index=1)
+        self.review.locator('#job-topic').select_option('data')
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').check()
+        self.review.get_by_role('button',name='Find free study').click()
+        self.review.get_by_role('button',name='Select Get started with Microsoft data analytics for plan').click()
+        self.review.get_by_role('button',name='Show development plan').click()
+        self.assertIn('Selected study',self.review.locator('#job-plan').inner_text())
+        self.page.clock.set_fixed_time('2027-04-01T12:00:00Z')
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('needs a fresh review',self.review.locator('#job-error').inner_text())
+        self.assertEqual(self.review.locator('#job-plan').inner_text(),'')
+        self.assertEqual(self.review.locator('#job-report').inner_text(),'')
+        self.assertEqual(self.review.locator('#job-learning a').count(),0)
+
+    def test_standalone_learning_results_clear_on_preference_change(self):
+        self.accept_dialogs=True
+        self.page.get_by_role('button',name='Free learning',exact=True).click()
+        self.page.get_by_role('button',name='Find free resources').click()
+        self.assertGreater(self.page.locator('#learning-results a').count(),0)
+        self.assertIn('Free study in earlier review',self.page.locator('#learning-results').inner_text())
+        self.page.get_by_label('Target skill').select_option('data')
+        self.assertEqual(self.page.locator('#learning-results').inner_text(),'')
+        self.page.get_by_role('button',name='Find free resources').click()
+        self.assertIn('Free study (current source check)',self.page.locator('#learning-results').inner_text())
+        self.page.get_by_label('Country (optional)').select_option('GB')
+        self.assertEqual(self.page.locator('#learning-results').inner_text(),'')
+
+
+    def test_expired_job_learning_link_is_blocked_and_removed(self):
+        self.row().get_by_label('Your assessment').select_option('missing')
+        self.review.get_by_label('Requirement you want to learn for').select_option(index=1)
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').check()
+        self.review.get_by_role('button',name='Find free study').click()
+        link=self.review.locator('#job-learning a').first
+        self.page.clock.set_fixed_time('2027-04-01T12:00:00Z')
+        self.ctx.route('**/*',lambda route:route.abort())
+        result=link.evaluate("el=>{const e=new MouseEvent('click',{bubbles:true,cancelable:true});el.dispatchEvent(e);return e.defaultPrevented}")
+        self.assertTrue(result);self.assertEqual(self.review.locator('#job-learning a').count(),0)
+        self.assertIn('needs a fresh review',self.review.locator('#job-error').inner_text())
+
+    def test_expired_standalone_learning_link_is_blocked_and_removed(self):
+        self.accept_dialogs=True;self.page.get_by_role('button',name='Free learning',exact=True).click()
+        self.page.get_by_role('button',name='Find free resources').click()
+        link=self.page.locator('#learning-results a').first
+        self.page.clock.set_fixed_time('2027-04-01T12:00:00Z')
+        self.ctx.route('**/*',lambda route:route.abort())
+        result=link.evaluate("el=>{const e=new MouseEvent('click',{bubbles:true,cancelable:true});el.dispatchEvent(e);return e.defaultPrevented}")
+        self.assertTrue(result);self.assertEqual(self.page.locator('#learning-results a').count(),0)
+        self.assertIn('needs a fresh review',self.page.locator('#notice').inner_text())
+
+
+    def test_current_learning_links_remain_user_activated(self):
+        self.row().get_by_label('Your assessment').select_option('missing')
+        self.review.get_by_label('Requirement you want to learn for').select_option(index=1)
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').check()
+        self.review.get_by_role('button',name='Find free study').click()
+        self.assertIn('Earlier review:',self.review.locator('#job-learning').inner_text())
+        link=self.review.locator('#job-learning a').first
+        allowed=link.evaluate("""el=>{let wasPrevented;document.addEventListener('click',e=>{wasPrevented=e.defaultPrevented;e.preventDefault()},{once:true});el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));return !wasPrevented}""")
+        self.assertTrue(allowed);self.assertGreater(self.review.locator('#job-learning a').count(),0)
+
 if __name__=='__main__': unittest.main()

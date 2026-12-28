@@ -41,7 +41,7 @@ Requires Python 3 and Node.js; no runtime dependencies.
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:9c8c275529aba9ca9c9eacf0e6418bce6af5cefee2c426547ee90da5fccf0178 -->
+<!-- coderabbit-ai-generated-section:v1:1ae9b1015c12cd64b4a645f61c2afd009566f34b0f1e55c8b53561c2fd7632c1 -->
 
 ```sh
 python3 build.py
@@ -64,7 +64,7 @@ python3 test-cv-browser.py
 
 Tracker records containing fields this version does not recognize are protected from normal writes. Export the readable original before explicitly replacing it with a compatible backup. Some corrupt, oversized or malformed originals cannot be exported by the app; preserve the original browser data. Tracker notes remain unencrypted and can contain whatever a user enters.
 
-See the [threat model](docs/open-workbench-threat-model.md) and [independent review checklist](docs/open-workbench-independent-review-checklist.md) for data flows, known limitations and outstanding manual checks.
+See the [threat model](docs/open-workbench-threat-model.md) and [independent review checklist](docs/open-workbench-independent-review-checklist.md) for data flows, known limitations and outstanding manual checks. The [screening registry](docs/screening-research-registry.md), [learning catalog](docs/verified-learning-resource-catalog.md) and [future pathways proposal](docs/career-pathways-architecture.md) record source dates, current unknowns and maintenance responsibilities.
 
 <!-- /coderabbit-ai-generated:v1 -->
 

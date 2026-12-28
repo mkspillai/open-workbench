@@ -43,8 +43,11 @@ try:
         row.get_by_label('Confirmed CV evidence').select_option('cv1');row.get_by_label('Role of selected entry 1').select_option('supporting')
         row.get_by_label('Your assessment').select_option('confirm');job.get_by_role('button',name='Show action report').click()
         assert 'Selected CV evidence [cv1]' in job.locator('#job-report').inner_text()
+        row.get_by_label('Next action').select_option('clarify');row.get_by_label('Development plan choice').select_option('include')
+        job.get_by_role('button',name='Show development plan').click();assert 'Clarify existing experience' in job.locator('#job-plan').inner_text()
         field.fill(posting+' changed');assert job.locator('fieldset').count()==0
         field.fill(posting);assert job.locator('fieldset').first.get_by_label('Your assessment').input_value()=='confirm'
+        assert job.locator('fieldset').first.get_by_label('Development plan choice').input_value()=='undecided' and job.locator('#job-plan').inner_text()==''
         page.evaluate('window.print=()=>{}');click('Print / Save as PDF')
         assert 'S4-CROSS-SKILL' in page.locator('#cv-print').text_content()
         page.evaluate("window.dispatchEvent(new Event('afterprint'))");assert page.locator('#cv-print').text_content()==''

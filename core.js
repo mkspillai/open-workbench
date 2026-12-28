@@ -102,24 +102,53 @@ const Workbench = (() => {
     {id:'inbound',provider:'HubSpot Academy',title:'Inbound',topics:['sales','marketing','service'],level:'intro',minutes:165,minutesByLanguage:{es:160},credential:'free',award:'Free course certification; complete assessment.',links:{en:'https://academy.hubspot.com/courses/inbound',es:'https://academy.hubspot.com/es/courses/inbound'},why:'Connect customer needs, sales, service and marketing.',account:'Free provider account required for certification.'},
     {id:'support',provider:'HubSpot Academy',title:'Delivering Exceptional Customer Support',topics:['service'],level:'intro',minutes:64,credential:'unknown',award:'Free training; no free credential verified.',links:{en:'https://academy.hubspot.com/courses/delivering-exceptional-customer-support'},why:'Practice troubleshooting, empathetic support and service metrics.',account:'Free provider account may be needed.'},
     {id:'marketing',provider:'HubSpot Academy',title:'Digital Marketing',topics:['marketing'],level:'intro',minutes:204,minutesByLanguage:{es:345},credential:'free',award:'Free course certification; complete assessment.',links:{en:'https://academy.hubspot.com/courses/digital-marketing',es:'https://academy.hubspot.com/es/courses/digital-marketing'},why:'Learn SEO, online content, social and email marketing.',account:'Free provider account required for certification.'},
-    {id:'power-bi',provider:'Microsoft Learn',title:'Get started with Microsoft data analytics',topics:['data'],level:'intermediate',minutes:88,minutesByLanguage:{es:87},credential:'paid',award:'Free learning path; separate professional certification exam has a fee and is not included.',links:{en:'https://learn.microsoft.com/en-us/training/paths/data-analytics-microsoft/',es:'https://learn.microsoft.com/es-es/training/paths/data-analytics-microsoft/'},why:'Explore analytics and dashboards; no prerequisite listed. Use only free study content, not paid labs or subscriptions.',account:'Training can be read without an account.'},
+    {id:'power-bi',provider:'Microsoft Learn',title:'Get started with Microsoft data analytics',topics:['data'],level:'intermediate',minutes:null,credential:'paid',award:'Free learning path; separate professional certification exam has a fee and is not included.',links:{en:'https://learn.microsoft.com/en-us/training/paths/data-analytics-microsoft/',es:'https://learn.microsoft.com/es-es/training/paths/data-analytics-microsoft/'},why:'Explore analytics and dashboards; no prerequisite listed. Use only free study content, not paid labs or subscriptions.',account:'Training can be read without an account.'},
     {id:'communication',provider:'OpenLearn (The Open University)',title:'Effective communication in the workplace',topics:['communication','service','sales','operations'],level:'intro',minutes:1440,credential:'free',award:'Free statement and eligible digital badge, not academic credit.',links:{en:'https://www.open.edu/openlearn/money-business/effective-communication-the-workplace'},why:'Work on clear communication, difficult conversations and professional relationships.',account:'Free account needed to claim the award.'},
     {id:'project',provider:'OpenLearn (The Open University)',title:'Project management: the start of the project journey',topics:['operations'],level:'advanced',minutes:2100,credential:'free',award:'Free statement of participation, not a professional certification or academic credit.',links:{en:'https://www.open.edu/openlearn/money-business/leadership-management/project-management-the-start-the-project-journey'},why:'Explore feasibility, risk, planning and project lifecycles.',account:'Free account needed to claim the award.'},
+    {id:'agile',provider:'IBM SkillsBuild',title:'Agile Explorer',topics:['operations'],level:'intro',minutes:420,credential:'unknown',award:'Digital badge listed; assessment and credential fees not individually verified.',links:{en:'https://www.skillsbuild.org/digital-credentials',es:'https://www.skillsbuild.org/es/digital-credentials'},why:'Explore foundational project coordination and agile practices.',account:'A provider account is required for the learning activity; accepting a badge requires a Credly account.'},
     {id:'cybersecurity',provider:'IBM SkillsBuild',title:'Cybersecurity Fundamentals',topics:['technology'],level:'intro',minutes:450,credential:'free',award:'Free digital credential after meeting provider requirements; catalog link.',links:{en:'https://www.skillsbuild.org/digital-credentials',es:'https://www.skillsbuild.org/es/digital-credentials'},why:'Find Cybersecurity Fundamentals in the credential catalog to explore security basics.',account:'Free account and completion requirements apply.'}
-  ].map(c=>({...c,checked,studyCost:0}));
+  ].map(c=>({
+    ...c,checked:['power-bi','cybersecurity','agile'].includes(c.id)?'2026-12-28':checked,
+    latestAttempt:'2026-12-28',verification:['power-bi','cybersecurity','agile'].includes(c.id)?'verified-current':'previous-review-current-unavailable',
+    studyCost:0,learningAccess:'Free learning content; check device, internet and optional software costs.',
+    audit:'Audit or trial restrictions are unverified; a free trial is not evidence of permanently free study.',completion:'Completion conditions vary; check the provider.',
+    assessment:'Assessment cost and availability not independently verified.',
+    prerequisites:c.id==='power-bi'?'Provider lists no prerequisites.':'Not independently verified; check the provider.',
+    region:'Country availability and individual eligibility are not verified.',
+    certificate:c.credential==='paid'?'Separate professional exam or certification has a fee.':c.credential==='free'?'Previously reviewed free completion award; check conditions and any changes.':'Certificate or badge cost is unverified.',
+    limitations:'Course completion does not replace professional experience, a degree, a license or an employer-required credential.'
+  }));
   const regionalResources=[
     {country:'CR',language:'es',title:'INA Costa Rica',url:'https://www.ina.ac.cr/BusquedaCursos/SitePages/Inicio.aspx',details:'Public vocational training; INA states its courses are free. Check course prerequisites, enrollment dates, places, and eligibility. Financial assistance may be available.',source:'https://www.ina.ac.cr/SitePages/Faq.aspx',checked},
     {country:'IN',language:'en',title:'SWAYAM (India)',url:'https://swayam.gov.in/',details:'Free online course study; exams for certificates generally have a fee. Check course eligibility and dates. Use free study only if your budget is zero.',source:'https://swayam.gov.in/about',checked}
   ];
+  // Immutable public destinations only; private inputs are never added to links.
+  function safeLearningURL(value){
+    if(typeof value!=='string')return false;
+    try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&['academy.hubspot.com','learn.microsoft.com','www.open.edu','www.skillsbuild.org','www.ina.ac.cr','swayam.gov.in'].includes(u.hostname);}
+    catch{return false;}
+  }
+  const screeningSources=Object.freeze([
+    {provider:'Greenhouse',title:'Unsuccessful resume parse',url:'https://support.greenhouse.io/hc/en-us/articles/200989175-Unsuccessful-resume-parse',claim:'Imported resumes can be parsed into candidate-profile fields, and parsing can fail.',scope:'Greenhouse Recruiting, when an organization uses the import feature; not evidence of every employer workflow.',checked:'2026-12-28',due:'2027-01-28',status:'verified'},
+    {provider:'Greenhouse',title:'Auto-reject',url:'https://support.greenhouse.io/hc/en-us/articles/360000653472-Auto-reject',claim:'An organization can configure automatic rejection based on answers to application questions.',scope:'Optional organization-configured Greenhouse feature; the employer decides whether and how to use it.',checked:'2026-12-28',due:'2027-01-28',status:'verified'},
+    {provider:'LinkedIn',title:'Advanced AI Search in Recruiter',url:'https://www.linkedin.com/help/recruiter/answer/a9655028',claim:'Recruiters can search with role requirements, filters and AI-assisted qualification summaries.',scope:'Specific LinkedIn Recruiter products and English settings; describes recruiter search of LinkedIn profiles, not a universal CV screening rule.',checked:'2026-12-28',due:'2027-01-28',status:'verified'}
+  ].map(Object.freeze));
+  function screeningRegistry(now){
+    if(typeof now!=='string'||date(now)==='')throw Error('A valid review date is needed.');
+    return screeningSources.map(s=>({...s,stale:now<s.checked||now>s.due}));
+  }
+  function learningRecords(){return learningCatalog.map(c=>({...c,topics:[...c.topics],links:{...c.links},...(c.minutesByLanguage?{minutesByLanguage:{...c.minutesByLanguage}}:{})}));}
   function learningMatches(profile,now){
     const {topic,language,level,country,awardOnly}=profile||{};
-    if(!Object.hasOwn(learningTopics,topic)||!['en','es'].includes(language)||!['new','experienced'].includes(level)||!['CR','IN','other','unspecified'].includes(country)||typeof awardOnly!=='boolean')throw Error('Choose valid learning preferences.');
+    if(!Object.hasOwn(learningTopics,topic)||!['en','es'].includes(language)||!['new','experienced'].includes(level)||!['CR','IN','US','GB','EU','LATAM','other','unspecified'].includes(country)||typeof awardOnly!=='boolean')throw Error('Choose valid learning preferences.');
     if(typeof now!=='string'||date(now)==='')throw Error('A valid review date is needed.');
     const fresh=c=>{const days=(Date.parse(now)-Date.parse(c.checked))/86400000;return days>=0&&days<=90;};
-    const matches=learningCatalog.filter(c=>fresh(c)&&c.studyCost===0&&c.topics.includes(topic)&&Object.hasOwn(c.links,language)&&(!awardOnly||c.credential==='free')).map(c=>({...c,minutes:c.minutesByLanguage?.[language]??c.minutes,url:c.links[language]}));
+    const candidates=learningCatalog.filter(c=>c.studyCost===0&&c.topics.includes(topic)&&Object.hasOwn(c.links,language)&&safeLearningURL(c.links[language])&&(!awardOnly||c.credential==='free'));
+    const matches=candidates.filter(fresh).map(c=>({...c,minutes:c.minutesByLanguage?.[language]??c.minutes,url:c.links[language]}));
     const priority=c=>level==='new'?({intro:0,intermediate:1,advanced:2})[c.level]:({intermediate:0,advanced:1,intro:2})[c.level];
     matches.sort((a,b)=>priority(a)-priority(b)||(a.minutes??Infinity)-(b.minutes??Infinity)||a.id.localeCompare(b.id));
-    return {courses:matches,regional:regionalResources.filter(c=>fresh(c)&&c.country===country&&c.language===language&&!awardOnly),stale:!fresh({checked})};
+    const regionalCandidates=regionalResources.filter(c=>c.country===country&&c.language===language&&!awardOnly&&safeLearningURL(c.url)&&safeLearningURL(c.source));
+    return {courses:matches,regional:regionalCandidates.filter(fresh).map(c=>({...c,verification:'previous-review-current-unavailable',latestAttempt:'2026-12-28'})),stale:(candidates.length+regionalCandidates.length)>0&&![...candidates,...regionalCandidates].some(fresh)};
   }
   // This closure intentionally has no dependency on browser storage, network or DOM.
   const privateTextLimit=16000;
@@ -138,6 +167,6 @@ const Workbench = (() => {
     }
     return Object.freeze({replaceDraft,counts,hasText,clear,exportText});
   }
-  return {currencies,stages,checks,evaluate,risks,record,validate,hasUnknownTrackerFields,wellFormedText,backupJSON,backupByteLimit,filter,metrics,learningTopics,learningMatches,privateTextLimit,createPrivateSession};
+  return {currencies,stages,checks,evaluate,risks,record,validate,hasUnknownTrackerFields,wellFormedText,backupJSON,backupByteLimit,filter,metrics,learningTopics,learningMatches,learningRecords,safeLearningURL,screeningRegistry,privateTextLimit,createPrivateSession};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Workbench;
