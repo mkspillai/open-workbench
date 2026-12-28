@@ -82,7 +82,17 @@ We welcome specific, honest usability feedback and reproducible bug reports from
 
 ## Integration and release
 
-The current unmerged stack is PR #1 (foundation), PR #9 (learning), the synthetic fixture branch, PR #17 (private session), PR #18 (CV), and the job-evidence branch. Review and integrate in dependency order, including the fixture branch; update each downstream base and rerun checks on its resulting head. The job-evidence workflow is still synthetic-only and needs independent review, complete evidence-map validation, accessibility and the consented pilot before release.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:689c674d3c7fa951b72103fb022bb8dc7b638fefee8e67827a7f61545ee7c98f -->
+
+Use [PR #23](https://github.com/mkspillai/open-workbench/pull/23) as the single cumulative integration into `main`. Review the layers in order (#1 → #9 → #20 → #17 → #18 → #21 → #19), then the previous cumulative candidate (#22) and the Sprint 7/7.1 changes. Keep these eight earlier PRs as review records; do not merge them separately or retarget them.
+
+Before owner approval, confirm that pushing or merging will not deploy the app, resolve review findings, and verify passing push and pull request checks for the cumulative branch. Check that the proposed merge tree matches the reviewed candidate. Repeat these checks if the base or head changes. Once approved, use a merge commit to preserve the original history; do not squash or rebase.
+
+Integration does not authorize a pilot or public release. Use fictional data only. Follow the [independent review checklist](docs/open-workbench-independent-review-checklist.md), [manual checks](docs/release-owner-checklist.md) and [novice pilot protocol](docs/novice-pilot-protocol.md). Obtain separate owner authorization and participant consent before testing with novices.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Public release also requires the roadmap's privacy, security, hosting and user-value gates and authorization. See [the master roadmap](https://github.com/mkspillai/open-workbench/issues/10) for current status.
 
