@@ -38,7 +38,7 @@ function jobRender(){
     '<label>Your assessment<select data-job-row="'+i+'" data-job-field="status">'+Object.entries(jobStatuses).map(([v,l])=>cvOption(v,l,r.status)).join('')+'</select></label>'+
     '<label>Confirmed CV evidence<select data-job-row="'+i+'" data-job-field="evidence"><option value="">Choose an entry to add</option>'+jobReviewState.facts.map(f=>cvOption(f.id,f.text,r.evidence)).join('')+'</select></label>'+
     '<p class="help">Select entries one at a time. Changes to evidence, priority or type reset the assessment. Certifications can be recorded under education or training; only confirmed entries are listed. For eligibility, verify the actual condition; a word match alone cannot establish it.</p><p>Selected CV entries:</p><ul data-selected-for="'+i+'">'+jobEvidenceMarkup(r,i)+'</ul>'+
-    '<label>Explanation or clarification<textarea data-job-row="'+i+'" data-job-field="note" maxlength="500" rows="2" autocomplete="off" spellcheck="false">'+esc(r.note)+'</textarea></label><p class="help">Required if you select not applicable; your explanation is not an employer waiver.</p>'+
+    '<label>Explanation or clarification<textarea data-job-row="'+i+'" data-job-field="note" maxlength="500" rows="2" autocomplete="off" spellcheck="false">'+esc(r.note)+'</textarea></label><p class="help">Required if you select not applicable; your explanation is not an employer waiver.</p><div data-note-review-for="'+i+'">'+jobNoteReviewMarkup(r,i)+'</div>'+
     '<label>Next action<select data-job-row="'+i+'" data-job-field="action">'+Object.entries(jobActions).map(([v,l])=>cvOption(v,l,r.action)).join('')+'</select></label>'+
     '<button type="button" class="secondary" data-job-action="remove" data-job-index="'+i+'">Remove requirement '+(i+1)+'</button></fieldset>';}).join('');
   html+='<div class="actions"><button type="button" data-job-action="report">Show action report</button><button type="button" data-job-action="download" class="secondary">Download action report</button></div><div id="job-report" aria-live="polite"></div>'+
@@ -53,6 +53,9 @@ function jobUpdateGaps(){
   $('#job-learning')?.replaceChildren();
 }
 function jobError(message){const el=$('#job-error');if(el)el.textContent=message;}
+function jobNoteReviewMarkup(row,index){
+  return row.noteNeedsReview?'<label class="cv-check"><input type="checkbox" data-job-row="'+index+'" data-job-field="note-reviewed"><span>I reviewed this explanation after changing the requirement or evidence.</span></label>':'';
+}
 function jobEvidenceMarkup(row,index){
   return row.evidenceIds.map((id,i)=>{
     const fact=jobReviewState.facts.find(f=>f.id===id);
@@ -60,13 +63,14 @@ function jobEvidenceMarkup(row,index){
   }).join('');
 }
 function jobResetAssessment(row,index){
-  row.status='unreviewed';row.action='auto';
+  row.status='unreviewed';row.action='auto';row.noteNeedsReview=Boolean(row.note.trim());
   const root=$('#job-review');
   const status=root.querySelector('[data-job-row="'+index+'"][data-job-field="status"]');if(status)status.value='unreviewed';
   const action=root.querySelector('[data-job-row="'+index+'"][data-job-field="action"]');if(action)action.value='auto';
+  const noteReview=root.querySelector('[data-note-review-for="'+index+'"]');if(noteReview)noteReview.innerHTML=jobNoteReviewMarkup(row,index);
   $('#job-report')?.replaceChildren();jobUpdateGaps();
 }
-function jobNewRow(row){return {...row,status:'unreviewed',evidence:'',evidenceIds:[],note:'',action:'auto'};}
+function jobNewRow(row){return {...row,status:'unreviewed',evidence:'',evidenceIds:[],note:'',noteNeedsReview:false,action:'auto'};}
 function jobInputsMatch(){
   try{return Boolean(jobReviewState&&cvReviewed&&$('#private-job').value===jobReviewState.posting&&JSON.stringify(CVModel.confirmedProfile(cvDraft))===jobReviewState.profile);}
   catch{return false;}
@@ -109,6 +113,7 @@ function jobReport(){
     if(r.status==='documented'&&JobModel.requiresCompletedCredential(r.sourceSpan)&&facts.length&&facts.every(f=>f.group==='education'&&f.educationStatus==='in-progress'))throw Error('In-progress study alone cannot confirm a completed credential. Choose partial evidence or clarify.');
     if(typeof r.note!=='string'||r.note.length>500||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(r.note))throw Error('Keep explanations within 500 characters and remove unsupported control characters.');
     if(r.status==='not-applicable'&&!r.note.trim())throw Error('Explain why the requirement is not applicable before producing the report.');
+    if(r.status!=='unreviewed'&&r.noteNeedsReview)throw Error('Review the previous explanation after the requirement or evidence changed, or clear it.');
     const uncertainty={unreviewed:'Not reviewed; no conclusion.',documented:'Your assessment is not independently verified.',partial:'Only part of the requirement may be supported; confirm the rest.',transferable:'Confirm whether the selected experience applies.',confirm:'The condition or evidence needs clarification.',missing:'No confirmed evidence is selected as sufficient; this does not prove absence of the skill.','not-applicable':'This is your explanation, not a verified waiver.'}[r.status];
     const automatic={unreviewed:'Review this requirement.',documented:'Check that the evidence is relevant and accurately worded.',partial:'Review which parts the evidence supports and clarify what remains uncertain.',transferable:'Confirm whether this experience applies to the role.',confirm:'Clarify the requirement or your evidence.',missing:'Decide whether to clarify, apply with existing evidence, or build the missing evidence.','not-applicable':'Verify any applicable condition with the employer.'}[r.status];
     const eligibility=['work-authorization','credential','availability'].includes(r.kind);
@@ -132,7 +137,9 @@ function jobInit(){
   root.addEventListener('input',e=>{
     const el=e.target;if(!jobFresh()||!el.matches('[data-job-row][data-job-field="note"]'))return;
     const row=jobReviewState.rows[Number(el.dataset.jobRow)];if(!row)return;
-    row.note=el.value;$('#job-report')?.replaceChildren();
+    row.note=el.value;
+    if(!row.note.trim()){row.noteNeedsReview=false;root.querySelector('[data-note-review-for="'+el.dataset.jobRow+'"]')?.replaceChildren();}
+    $('#job-report')?.replaceChildren();
   });
   root.addEventListener('change',e=>{
     const el=e.target;if(!jobFresh())return;
@@ -142,6 +149,7 @@ function jobInit(){
     }
     if(!el.matches('[data-job-row][data-job-field]'))return;
     const row=jobReviewState.rows[Number(el.dataset.jobRow)],field=el.dataset.jobField;
+    if(row&&field==='note-reviewed'&&el.type==='checkbox'){row.noteNeedsReview=!el.checked;$('#job-report')?.replaceChildren();return;}
     if(!row||!['designation','kind','status','evidence','action'].includes(field))return;
     if(field==='designation'&&!Object.hasOwn(jobPriorities,el.value))return;
     if(field==='status'&&!Object.hasOwn(jobStatuses,el.value))return;

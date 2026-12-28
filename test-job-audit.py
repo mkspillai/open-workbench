@@ -182,6 +182,25 @@ class JobReviewAudit(unittest.TestCase):
         self.assertEqual(self.row().locator('[data-selected-for="0"] li').count(),1)
         self.assertEqual(self.review.locator('#job-report').inner_text(),'')
 
+    def test_old_explanation_requires_reconfirmation_after_evidence_change(self):
+        self.assess()
+        self.row().get_by_label('Explanation or clarification').fill('The fictional scope is CRM records.')
+        self.review.get_by_role('button',name='Show action report').click()
+        self.row().get_by_label('Confirmed CV evidence').select_option('cv2')
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'unreviewed')
+        self.row().get_by_label('Your assessment').select_option('documented')
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('Review the previous explanation',self.review.locator('#job-error').inner_text())
+        self.row().get_by_label('I reviewed this explanation after changing the requirement or evidence.').check()
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('The fictional scope is CRM records.',self.review.locator('#job-report').inner_text())
+        self.row().get_by_label('Confirmed CV evidence').select_option('cv3')
+        self.row().get_by_label('Explanation or clarification').fill('')
+        self.row().get_by_label('Your assessment').select_option('documented')
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertEqual(self.review.locator('#job-error').inner_text(),'')
+        self.assertNotIn('The fictional scope is CRM records.',self.review.locator('#job-report').inner_text())
+
     def test_requirement_type_can_be_corrected_and_resets_assessment(self):
         self.assess();self.review.get_by_role('button',name='Show action report').click()
         self.row().get_by_label('Requirement type (check suggestion)').select_option('work-authorization')
