@@ -164,3 +164,38 @@ test('directional formatting controls in job input are rejected without changing
  const text='Required qualifications:\n- Comunicación y Excel.';
  const rows=J.parsePosting(text);assert.equal(rows[0].sourceSpan,'Comunicación y Excel.');
 });
+
+test('completion alternatives distinguish subjects from study and object licenses from credentials',()=>{
+  for(const s of ['Completed degree in mathematics or physics.', 'Completed degree or completed certificate required.',
+    'Current bookkeeping certification required.', 'Software license inventory and a professional license are required.',
+    'Título de matemáticas o física.']){
+    assert.equal(J.classifyKind(s),'credential',s);
+    assert.equal(J.requiresCompletedCredential(s),true,s);
+  }
+  for(const s of ['Experience managing software license inventory.', 'Gestionar licencias de software.']){
+    assert.equal(J.classifyKind(s),'experience-or-skill',s);
+    assert.equal(J.requiresCompletedCredential(s),false,s);
+  }
+  assert.equal(J.requiresCompletedCredential('Degree or ongoing study not accepted.'),true);
+  assert.equal(J.requiresCompletedCredential('Título completado o estudios en curso.'),false);
+});
+
+test('professional qualification vocabulary is Unicode-aware and clause scoped',()=>{
+  for(const source of [
+    'DOCTORATE in mathematics or physics.',
+    "A Master's credential is required.",
+    'Bachelor’s in chemistry or physics required.',
+    'Doctorado en matemáticas o física requerido.',
+    'Colegiación vigente; no se requiere experiencia.',
+    'Professional registration required, but no experience is necessary.',
+    'Certified specialist accreditation is required.',
+    'Current state license and ongoing study.',
+  ]){
+    assert.equal(J.classifyKind(source),'credential',source);
+    assert.equal(J.requiresCompletedCredential(source),true,source);
+  }
+  assert.equal(J.requiresCompletedCredential('No experience required, but a current license is required.'),true);
+  assert.equal(J.requiresCompletedCredential('Must hold a current license; experience not required.'),true);
+  assert.equal(J.requiresCompletedCredential('Completed diploma or currently enrolled in a mathematics program is accepted.'),false);
+  assert.equal(J.requiresCompletedCredential('Completed diploma or ongoing study is not allowed.'),true);
+});

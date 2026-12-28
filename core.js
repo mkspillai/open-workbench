@@ -52,7 +52,10 @@ const Workbench = (() => {
   }
   function record(x){
     if(!x||typeof x!=='object'||Array.isArray(x))throw Error('Invalid opportunity.');
-    const id=str(x,'id',100,true), title=str(x,'title',120,true), company=str(x,'company',120), type=str(x,'type',20,true), stage=str(x,'stage',20,true);
+    // Identifiers are opaque, not display text. Validate without trimming.
+    const id=x.id;
+    if(typeof id!=='string'||id.length>100||!id.trim())throw Error('Invalid id.');
+    const title=str(x,'title',120,true), company=str(x,'company',120), type=str(x,'type',20,true), stage=str(x,'stage',20,true);
     if(!['job','freelance'].includes(type)||!stages.includes(stage))throw Error('Invalid opportunity type or stage.');
     const followup=date(str(x,'followup',10)), notes=str(x,'notes',3000), source=str(x,'source',500);
     if(source){let u;try{u=new URL(source);}catch{throw Error('Source must be an absolute HTTP or HTTPS URL.');}

@@ -19,6 +19,16 @@ Use the reviewed candidate with a fictional profile and job description on a tru
 1. In a real browser and OS, create a synthetic CV with multiple sections, accents, non-Latin characters, long lines and enough entries to cross pages. Use the app's **Print / Save as PDF** action and the native print dialog to save locally. Do not upload it to a service.
 2. Open the saved file in a trusted local viewer. Inspect every page for missing, duplicated or clipped text, blank pages, font problems and page breaks. Copy selectable text into a local editor and compare content and order to the approved preview. Check reading order with a screen reader. Repeat with other supported browser/OS print engines and record versions and differences. Delete synthetic files according to local policy; the browser, clipboard, device or print spooler may keep copies.
 
-## Hosting and release
+<!-- coderabbit-ai-generated:v1 -->
 
-On an owner-authorized release candidate, independently verify HTTPS, host logs, content integrity, CSP and anti-framing response headers, privacy disclosures, no unexpected requests and source freshness. Review the unencrypted legacy tracker policy and give or withhold explicit release approval. Complete the consented novice pilot only after owner authorization and the privacy gate. Do not claim commercial ATS compatibility or guaranteed hiring outcomes.
+<!-- coderabbit-ai-generated-section:v1:55d5b4308afde81f2e64f1a5a992907ee3d27916951cc8017254b704f7934e37 -->
+
+## Before a pilot or release
+
+- In the intended browser, independently rehearse a fictional credential with unspecified completion and an explicit ongoing-study alternative. Verify report, text export and plan are consistent and no unsupported claim is presented as demonstrated.
+- Select study, open the unchanged job review again, cancel a CV removal and reapprove. Check that the course and plan remain visible and removable. Then confirm an actual evidence change and verify stale output is withheld.
+- With disposable fictional backups, verify exact edit/delete targeting after import, malformed UTF-8 refusal, unchanged existing data, and a valid multilingual restore. Leave tracker saving off in the pilot.
+- Confirm native zoom, keyboard use, contrast, screen-reader announcements and a real saved PDF on supported browser/OS combinations. Automated Chromium exports and representative Firefox/WebKit workflows do not establish those results.
+- On an owner-authorized host, verify HTTPS, host logs, content integrity, effective CSP and anti-framing response headers, privacy disclosures, no unexpected requests and source freshness. Review the unencrypted legacy tracker policy and give or withhold explicit release approval. Complete the consented novice pilot only after authorization and privacy checks. Do not claim commercial ATS compatibility or guaranteed hiring outcomes.
+
+<!-- /coderabbit-ai-generated:v1 -->

@@ -32,6 +32,43 @@ class TrackerOptIn(unittest.TestCase):
         else:d.dismiss()
     def tearDown(self):self.assertEqual(self.requests,[]);self.ctx.close()
     def raw(self):return self.page.evaluate("localStorage.getItem('open-workbench.v1')")
+    def test_legacy_newline_ids_round_trip_and_target_exact_record(self):
+        records=[dict(RECORD['records'][0],id='a\rb',title='Fictional CR'),
+                 dict(RECORD['records'][0],id='a\nb',title='Fictional LF')]
+        self.page.get_by_role('button',name='Data & privacy',exact=True).click()
+        self.accept=True
+        self.page.locator('#backup-file').set_input_files(
+            {'name':'legacy.json','mimeType':'application/json','buffer':json.dumps({'version':1,'records':records}).encode()})
+        expect(self.page.get_by_text('Backup restored.',exact=True)).to_be_visible()
+        self.page.get_by_role('button',name='Application tracker',exact=True).click()
+        row=self.page.locator('.entry').filter(has_text='Fictional CR')
+        row.get_by_role('button',name='Edit',exact=True).click()
+        expect(self.page.get_by_label('Opportunity title')).to_have_value('Fictional CR')
+        self.page.get_by_label('Opportunity title').fill('Fictional CR edited')
+        self.page.get_by_role('button',name='Save opportunity',exact=True).click()
+        expect(row.get_by_role('heading',name='Fictional CR edited',exact=True)).to_be_visible()
+        self.assertEqual(json.loads(self.raw())['records'][1],records[1])
+        row.get_by_role('button',name='Delete',exact=True).click()
+        expect(row).to_have_count(0)
+        self.assertEqual(json.loads(self.raw())['records'],records[1:])
+
+    def test_invalid_backup_fails_before_prompt_or_write(self):
+        self.page.evaluate("v=>localStorage.setItem('open-workbench.v1',JSON.stringify(v))",RECORD)
+        self.page.reload()
+        self.page.get_by_role('button',name='Data & privacy',exact=True).click()
+        original=self.raw()
+        self.accept=True
+        for contents,error in [
+            (json.dumps(RECORD).encode().replace(b'fictional note',b'fictional \xffnote'),'valid UTF-8'),
+            (b'{"version":1,"records":{}}','Invalid or oversized'),
+            (json.dumps({'version':1,'records':RECORD['records']*2}).encode(),'Duplicate opportunity IDs')]:
+            self.page.locator('#backup-file').set_input_files(
+                {'name':'invalid.json','mimeType':'application/json','buffer':contents})
+            expect(self.page.locator('#notice')).to_contain_text(error)
+            self.assertEqual(self.dialogs,[])
+            self.assertEqual(self.raw(),original)
+            self.assertTrue(self.page.get_by_role('button',name='Enable tracker saving',exact=True).is_visible())
+
     def test_default_decline_and_explicit_enable(self):
         self.assertIsNone(self.raw());self.page.get_by_role('button',name='Application tracker',exact=True).click()
         self.page.get_by_role('button',name='Add opportunity',exact=True).click()

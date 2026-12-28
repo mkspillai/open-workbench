@@ -204,7 +204,9 @@ class JobReviewAudit(unittest.TestCase):
 
     def test_requirement_type_can_be_corrected_and_resets_assessment(self):
         self.assess();self.review.get_by_role('button',name='Show action report').click()
+        before=self.row(1).element_handle()
         self.row().get_by_label('Requirement type (check suggestion)').select_option('work-authorization')
+        self.assertTrue(before.evaluate('e=>e.isConnected'))
         self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'unreviewed')
         self.assertIn('Possible work-authorization condition',self.row().inner_text())
         self.assertTrue(self.row().get_by_label('Requirement type (check suggestion)').evaluate('(el)=>document.activeElement===el'))
@@ -590,6 +592,11 @@ class JobReviewAudit(unittest.TestCase):
         for status,requirement,allowed in [
             ('in-progress','Completed Diploma in Bookkeeping.',False),
             ('in-progress','Completed diploma or ongoing study accepted.',True),
+            ('unknown','Completed Diploma in Bookkeeping.',False),
+            ('unknown','Completed diploma or ongoing study accepted.',False),
+            ('in-progress','Current bookkeeping certification required.',False),
+            ('in-progress','Completed degree in bookkeeping or finance.',False),
+            ('in-progress','Completed diploma or completed certificate required.',False),
             ('completed','Completed Diploma in Bookkeeping.',True)]:
             self.builder.get_by_role('button',name='Back',exact=True).click()
             edu=self.builder.locator('[data-cv-record="cv3"]')
@@ -605,6 +612,13 @@ class JobReviewAudit(unittest.TestCase):
                 self.assert_export_matches('Demonstrated evidence')
             else:
                 self.assert_blocked('In-progress study alone')
+
+    def test_manual_credential_type_cannot_use_unfinished_study_as_completed(self):
+        self.review_text('Must hold the current occupational permit.')
+        self.row().get_by_label('Requirement type (check suggestion)').select_option('credential')
+        self.row().get_by_label('Confirmed CV evidence').select_option('cv3')
+        self.row().get_by_label('Your assessment').select_option('documented')
+        self.assert_blocked('cannot confirm a completed credential')
 
     def assert_blocked(self,message):
         self.accept_dialogs=False
@@ -642,6 +656,288 @@ class JobReviewAudit(unittest.TestCase):
         self.review.locator('[data-job-action="learn"]').click()
         self.review.locator('[data-job-action="choose-course"]').first.click()
         self.assert_export_matches('Selected study')
+
+    def test_course_and_plan_survive_cancelled_cv_removal_and_unchanged_review(self):
+        self.row().get_by_label('Next action').select_option('develop')
+        self.select_study()
+        self.row().get_by_label('Development plan choice').select_option('include')
+        self.review.get_by_role('button',name='Review job text').click()
+        remove=self.review.get_by_role('button',name='Remove selected resource')
+        self.assertTrue(remove.is_visible())
+        self.assert_export_matches('Selected study')
+        for _ in range(2): self.builder.get_by_role('button',name='Back',exact=True).click()
+        self.accept_dialogs=False
+        self.builder.get_by_role('button',name='Remove this entry',exact=True).click()
+        self.assertTrue(self.builder.locator('[data-cv-record="cv1"]').is_visible())
+        for _ in range(2): self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+        self.assertTrue(remove.is_visible())
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'missing')
+        self.assertEqual(self.row().get_by_label('Development plan choice').input_value(),'include')
+        self.review.get_by_role('button',name='Show development plan').click()
+        self.assertIn('Selected study',self.review.locator('#job-plan').inner_text())
+        self.assert_export_matches('Selected study')
+        remove.click()
+        self.assert_export_matches('CRM experience')
+        self.assertNotIn('Selected study',self.review.locator('#job-report').inner_text())
+        self.select_study()
+        for _ in range(2): self.builder.get_by_role('button',name='Back',exact=True).click()
+        self.accept_dialogs=True
+        self.builder.get_by_role('button',name='Remove this entry',exact=True).click()
+        self.assertEqual(self.builder.locator('[data-cv-record="cv1"]').count(),0)
+        for _ in range(2): self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+        self.assertEqual(self.review.locator('#job-report').count(),0)
+        self.assertFalse(self.page.evaluate('Boolean(jobReviewState.course)'))
+
+    def test_software_license_inventory_allows_development_and_free_study(self):
+        self.review_text('Experience managing software license inventory.')
+        self.assertEqual(self.row().get_by_label('Requirement type (check suggestion)').input_value(),'experience-or-skill')
+        self.row().get_by_label('Next action').select_option('develop')
+        self.row().get_by_label('Your assessment').select_option('missing')
+        self.review.locator('#job-gap').select_option(index=1)
+        self.review.locator('#job-topic').select_option('data')
+        self.review.locator('#job-gap-confirm').check()
+        self.review.locator('[data-job-action="learn"]').click()
+        self.review.locator('[data-job-action="choose-course"]').first.click()
+        self.assert_export_matches('Selected study')
+
+    def use_in_progress_math(self):
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        edu=self.builder.locator('[data-cv-record="cv3"]')
+        edu.get_by_label('Qualification or course title').fill('Mathematics degree program')
+        edu.get_by_role('checkbox').check()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+
+    def test_v3_composite_credential_claims_need_clarification(self):
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        edu=self.builder.locator('[data-cv-record="cv3"]')
+        edu.get_by_label('Qualification or course title').fill('Mathematics degree program')
+        edu.get_by_role('checkbox').check()
+        self.builder.get_by_role('button',name='Add education or training').click()
+        license_entry=self.builder.locator('[data-cv-record="cv4"]')
+        license_entry.get_by_label('Qualification or course title').fill('Current professional license')
+        license_entry.get_by_label('Status',exact=True).select_option('completed')
+        license_entry.get_by_role('checkbox').check()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+        cases=[
+            ('Currently enrolled in a mathematics degree program with a completed diploma required.','cv3'),
+            ('Currently enrolled in an approved degree program with a valid professional certification.','cv3'),
+            ('Experience managing software license inventory while a current professional license is required.','cv4'),
+            ('Currently enrolled in an approved degree program alongside a completed diploma.','cv3'),
+            ('Currently enrolled in an approved degree program together with valid professional registration.','cv3'),
+            ('Currently enrolled in mathematics (current professional certification required).','cv3'),
+            ('Currently enrolled in a mathematics program: completed diploma required.','cv3'),
+            ('Currently enrolled in mathematics must hold active professional certification.','cv3'),
+            ('Actualmente matriculado en una licenciatura con un diploma completado obligatorio.','cv3'),
+            ('Experiencia gestionando inventario de licencias de software mientras se exige licencia profesional vigente.','cv4'),
+            ('Currently enrolled in an approved degree program with no prior experience required and a current professional license.','cv3'),
+            ('Completed diploma with a current license and a separate professional certification.','cv4'),
+            ('Current professional license alongside experience managing software assets.','cv4'),
+            ('Current professional license with three years in the field.','cv4'),
+            ('Current professional license with direct patient care.','cv4'),
+            ('Current professional license and a portfolio of prior work.','cv4'),
+            ('Actualmente matriculado en una licenciatura junto con prácticas supervisadas.','cv3'),
+            ('Actualmente matriculado en una licenciatura (se exige certificado profesional vigente).','cv3'),
+        ]
+        for posting,fact in cases:
+            with self.subTest(posting=posting):
+                self.review_text(posting)
+                row=self.row()
+                row.get_by_label('Confirmed CV evidence').select_option(fact)
+                row.get_by_label('Role of selected entry 1').select_option('supporting')
+                row.get_by_label('Your assessment').select_option('documented')
+                row.get_by_label('Next action').select_option('clarify')
+                row.get_by_label('Development plan choice').select_option('include')
+                self.assert_blocked('cannot confirm')
+                notes=row.locator('[data-requirement-notes]').inner_text()
+                self.assertIn('clarification',notes.lower())
+                self.assertIn('Selected assessment cannot be used in a report',notes)
+                self.assertEqual(self.review.locator('#job-plan').text_content(),'')
+                row.get_by_label('Your assessment').select_option('partial')
+                self.assertNotIn('Selected assessment cannot be used in a report',row.locator('[data-requirement-notes]').inner_text())
+                row.get_by_label('Next action').select_option('clarify')
+                row.get_by_label('Development plan choice').select_option('include')
+                self.assert_export_matches('Partial evidence')
+                self.review.get_by_role('button',name='Show development plan').click()
+                self.assertIn('Clarify existing experience',self.review.locator('#job-plan').inner_text())
+                self.assertNotIn('Demonstrated evidence',self.review.locator('#job-report').inner_text())
+
+    def test_v3_enrollment_context_and_explicit_alternatives_remain_supported(self):
+        self.use_in_progress_math()
+        for posting in [
+            'Currently enrolled in a mathematics degree program with honors.',
+            'Currently enrolled in a mathematics degree program (no completed diploma required).',
+            'Completed degree or currently enrolled in a mathematics degree program is accepted.',
+            'Completed diploma or ongoing study accepted.',
+            'Completed diploma, or ongoing study accepted.',
+            'Título completado, o estudios en curso.',
+            'Actualmente matriculado en una licenciatura con clases presenciales.',
+            'Título completado o estudios en curso.',
+        ]:
+            with self.subTest(posting=posting):
+                self.review_text(posting)
+                row=self.row()
+                row.get_by_label('Confirmed CV evidence').select_option('cv3')
+                row.get_by_label('Role of selected entry 1').select_option('supporting')
+                row.get_by_label('Your assessment').select_option('documented')
+                self.assert_export_matches('Demonstrated evidence')
+
+    def test_v2_credential_clause_scope(self):
+        self.use_in_progress_math()
+        for posting,allowed in [
+            ('Completed degree in mathematics or physics.',False),
+            ('Completed diploma or ongoing study accepted.',True),
+            ('Completed degree or currently enrolled in a mathematics degree program is accepted.',True),
+            ('No prior experience required, but a current professional license is required.',False),
+            ('Currently enrolled in an approved program and hold a current state license.',False),
+            ('Bachelor’s in mathematics or physics required.',False),
+            ('CURRENT PROFESSIONAL REGISTRATION, but experience is not required.',False),
+            ('MÁSTER en matemáticas o física requerido.',False),
+            ('Master’s required; ongoing study is not accepted.',False),
+            ('TÍTULO COMPLETADO o estudios en curso.',True),
+            ('No experience necessary; hold active certification.',False),
+        ]:
+            with self.subTest(posting=posting):
+                self.review_text(posting)
+                row=self.row()
+                row.get_by_label('Confirmed CV evidence').select_option('cv3')
+                row.get_by_label('Role of selected entry 1').select_option('supporting')
+                row.get_by_label('Your assessment').select_option('documented')
+                row.get_by_label('Next action').select_option('clarify')
+                row.get_by_label('Development plan choice').select_option('include')
+                if allowed:
+                    self.assert_export_matches('Demonstrated evidence')
+                    self.review.get_by_role('button',name='Show development plan').click()
+                    self.assertIn('Clarify existing experience',self.review.locator('#job-plan').inner_text())
+                else:
+                    self.assert_blocked('cannot confirm')
+
+    def test_v2_enrollment_and_license_need_separate_support(self):
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        self.builder.get_by_role('button',name='Add education or training').click()
+        license_entry=self.builder.locator('[data-cv-record="cv4"]')
+        license_entry.get_by_label('Qualification or course title').fill('Current state license')
+        license_entry.get_by_label('Status',exact=True).select_option('completed')
+        license_entry.get_by_role('checkbox').check()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+        for conjunction in ('and','&','as well as'):
+            with self.subTest(conjunction=conjunction):
+                self.review_text(f'Currently enrolled in an approved program {conjunction} hold a current state license.')
+                row=self.row()
+                row.get_by_label('Confirmed CV evidence').select_option('cv4')
+                row.get_by_label('Role of selected entry 1').select_option('supporting')
+                row.get_by_label('Your assessment').select_option('documented')
+                self.assert_blocked('cannot confirm')
+                row.get_by_label('Confirmed CV evidence').select_option('cv3')
+                row.get_by_label('Role of selected entry 2').select_option('supporting')
+                row.get_by_label('Your assessment').select_option('documented')
+                self.assert_export_matches('Demonstrated evidence')
+
+    def test_v2_license_evidence_alone_cannot_cover_a_separate_software_duty(self):
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        edu=self.builder.locator('[data-cv-record="cv3"]')
+        edu.get_by_label('Qualification or course title').fill('Current state license')
+        edu.get_by_label('Status',exact=True).select_option('completed')
+        edu.get_by_role('checkbox').check()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+        self.review_text('Experience managing software license inventory and hold a current state license.')
+        row=self.row()
+        row.get_by_label('Confirmed CV evidence').select_option('cv3')
+        row.get_by_label('Role of selected entry 1').select_option('supporting')
+        row.get_by_label('Your assessment').select_option('documented')
+        self.assert_blocked('cannot confirm')
+
+    def test_v2_software_asset_duties_and_manual_correction(self):
+        posting='Experience managing a license inventory for software assets.'
+        self.review_text(posting)
+        with self.subTest(path='initial'):
+            self.assertEqual(self.row().get_by_label('Requirement type (check suggestion)').input_value(),'experience-or-skill')
+        for correction,posting in [(False,posting),(True,'Experience auditing license usage across an application portfolio.')]:
+            with self.subTest(correction=correction):
+                self.review_text(posting)
+                row=self.row()
+                kind=row.get_by_label('Requirement type (check suggestion)')
+                if correction:
+                    kind.select_option('unclear')
+                    kind.select_option('experience-or-skill')
+                row.get_by_label('Your assessment').select_option('missing')
+                row.get_by_label('Next action').select_option('develop')
+                self.review.locator('#job-gap').select_option(index=1)
+                self.review.locator('#job-topic').select_option('data')
+                self.review.locator('#job-gap-confirm').check()
+                self.review.get_by_role('button',name='Find free study').click()
+                self.assertEqual(self.review.locator('#job-error').inner_text(),'')
+                self.review.locator('[data-job-action="choose-course"]').first.click()
+                row.get_by_label('Development plan choice').select_option('include')
+                self.assert_export_matches('Selected study')
+                self.review.get_by_role('button',name='Show development plan').click()
+                self.assertIn('Develop a genuinely missing skill',self.review.locator('#job-plan').inner_text())
+        self.review_text('Experience managing software license inventory and hold a current state license.')
+        row=self.row()
+        self.assertEqual(row.get_by_label('Requirement type (check suggestion)').input_value(),'credential')
+        row.get_by_label('Requirement type (check suggestion)').select_option('experience-or-skill')
+        row.get_by_label('Your assessment').select_option('missing')
+        row.get_by_label('Next action').select_option('develop')
+        self.assert_blocked('short course cannot establish')
+        self.review.locator('#job-gap').select_option(index=1)
+        self.review.locator('#job-gap-confirm').check()
+        self.review.get_by_role('button',name='Find free study').click()
+        self.assertIn('short course cannot establish',self.review.locator('#job-error').inner_text())
+        self.assertEqual(self.review.locator('[data-job-action="choose-course"]').count(),0)
+
+    def test_v2_unchanged_review_expires_course_and_keeps_other_plan_rows(self):
+        self.page.clock.set_fixed_time('2027-02-10T12:00:00Z')
+        reopen=self.review.get_by_role('button',name='Review job text')
+        reopen.click()
+        self.assertIn('overdue',self.review.locator('#screening-source-status').text_content())
+        other=self.row(1)
+        other.get_by_label('Your assessment').select_option('confirm')
+        other.get_by_label('Next action').select_option('employer')
+        self.select_study()
+        other.get_by_label('Development plan choice').select_option('include')
+        self.page.clock.set_fixed_time('2027-03-28T12:00:00Z')
+        reopen.click()
+        self.assertTrue(self.review.get_by_role('button',name='Remove selected resource').is_visible())
+        self.assert_export_matches('Selected study')
+        plan=self.review.get_by_role('button',name='Show development plan')
+        plan.click()
+        self.assertIn('Selected study',self.review.locator('#job-plan').inner_text())
+        self.page.clock.set_fixed_time('2027-04-01T12:00:00Z')
+        reopen.click()
+        self.assertEqual(self.review.get_by_role('button',name='Remove selected resource').count(),0)
+        self.assertEqual(self.review.locator('#job-report').text_content(),'')
+        self.assertEqual(self.review.locator('#job-plan').text_content(),'')
+        self.assertIn('expired',self.review.locator('#job-status').inner_text().lower())
+        self.assertTrue(self.review.locator('h2').evaluate('el=>el===document.activeElement'))
+        self.assertEqual(other.get_by_label('Development plan choice').input_value(),'include')
+        reopen.click()
+        self.assert_export_matches('Ask the employer')
+        plan.click()
+        self.assertNotIn('Selected study',self.review.locator('#job-plan').inner_text())
+        self.page.clock.set_fixed_time('2027-02-10T12:00:00Z')
+        reopen.click()
+        self.assertEqual(self.review.get_by_role('button',name='Remove selected resource').count(),0)
+
+    def test_v2_suspended_review_rechecks_course_at_first_expired_day(self):
+        self.select_study()
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        self.page.clock.set_fixed_time('2027-03-29T12:00:00Z')
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        approval=self.page.get_by_label('I checked the preview and approve the content for export.')
+        approval.check()
+        self.assertEqual(self.review.get_by_role('button',name='Remove selected resource').count(),0)
+        self.assertIn('expired',self.review.locator('#job-status').inner_text().lower())
+        self.assert_true_focus_stays_on_approval(approval)
+        self.assert_export_matches('CRM experience')
+        self.assertNotIn('Selected study',self.review.locator('#job-report').inner_text())
+
+    def assert_true_focus_stays_on_approval(self,approval):
+        self.assertTrue(approval.evaluate('el=>el===document.activeElement'))
 
     def test_pr19_repeat_search(self):
         self.select_study()

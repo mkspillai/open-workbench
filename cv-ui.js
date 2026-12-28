@@ -124,7 +124,11 @@ function cvSync(changed){
 }
 function cvInit(){
   const root=$('#cv-builder');if(!root)return;
-  root.addEventListener('input',e=>{$('#cv-print')?.replaceChildren();cvGuideSync(e.target);cvSync(e.target);jobInvalidate();});cvRender();
+  root.addEventListener('input',e=>{
+    const before=jobReviewState&&JSON.stringify(cvDraft);
+    $('#cv-print')?.replaceChildren();cvGuideSync(e.target);cvSync(e.target);
+    jobInvalidate(before!==null&&before!==JSON.stringify(cvDraft));
+  });cvRender();
 }
 function cvDownload(plan){
   const blob=new Blob([plan.plainText],{type:'text/plain;charset=utf-8'});
@@ -145,7 +149,11 @@ function cvExport(print){
 window.addEventListener('afterprint',()=>$('#cv-print')?.replaceChildren());
 function cvAction(action){
   if(!cvActive())return;
-  if(!['cv-download','cv-print'].includes(action))jobSuspend();
+  const before=jobReviewState&&JSON.stringify(cvDraft);
+  try{cvApplyAction(action);}
+  finally{jobInvalidate(before!==null&&before!==JSON.stringify(cvDraft));}
+}
+function cvApplyAction(action){
   $('#cv-print')?.replaceChildren();cvSync();const [verb,arg]=action.split(':');
   if(verb==='cv-start'){
     if(cvMode||!['fresh','existing'].includes(arg))return;
