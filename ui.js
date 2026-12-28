@@ -64,7 +64,7 @@ function privatePage(){
   '<label class="wide" for="private-job">Fictional job description</label><textarea class="wide" id="private-job" rows="7" maxlength="'+W.privateTextLimit+'" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" aria-describedby="private-limits"></textarea></div>'+
   '<p id="private-limits" class="help">Up to '+W.privateTextLimit+' characters per field. No sensitive identity information, credentials, financial or medical information. Browser or device features and extensions may retain or access text; use a trusted device.</p>'+
   '<p id="private-status" role="status" aria-live="polite">No draft text yet.</p><p id="private-error" role="alert" class="error"></p><div class="actions"><button type="button" data-action="export-private" id="private-export" disabled>Download local draft</button><button type="button" data-action="clear-private" class="secondary">Clear private workspace</button></div>'+
-  '<p class="help">Downloaded text is unencrypted and may be copied or synced by your device. Clearing this workspace will not delete downloaded files. The CV builder below uses only the facts you confirm.</p></section><section class="card cv-builder" id="cv-builder"></section>';
+  '<p class="help">Downloaded text is unencrypted and may be copied or synced by your device. Clearing this workspace will not delete downloaded files. The CV builder below uses only the facts you confirm.</p></section><section class="card cv-builder" id="cv-builder"></section><section class="card cv-builder" id="job-review"></section>';
 }
 function syncPrivateFields(){
   const profile=$('#private-profile'),job=$('#private-job');
@@ -86,6 +86,7 @@ function privateHasInput(){
   return cvHasInput()||privateSession.hasText()||Boolean($('#private-profile')?.value||$('#private-job')?.value);
 }
 function clearPrivate(){
+  jobClear();
   cvClear();
   privateSession.clear();
   const p=$('#private-profile'),j=$('#private-job');
@@ -121,7 +122,7 @@ function render(){document.querySelectorAll('[data-view]').forEach(b=>{const a=b
   if(view==='check'){checkResult();$('#checkform').addEventListener('submit',e=>{e.preventDefault();checkResult();});$('#checkform').addEventListener('change',checkResult);}
   if(view==='tracker'){entries();$('#search').addEventListener('input',e=>{filters.query=e.target.value;entries();});$('#filter-stage').addEventListener('change',e=>{filters.stage=e.target.value;entries();});$('#filter-type').addEventListener('change',e=>{filters.type=e.target.value;entries();});}
   if(view==='learning'){$('#learning-form').addEventListener('submit',e=>{e.preventDefault();learningResults();});$('#learning-form').addEventListener('reset',()=>{$('#learning-results').replaceChildren();});}
-  if(view==='private'&&$('#private-profile')){clearPrivate();$('#private-profile').addEventListener('input',syncPrivateFields);$('#private-job').addEventListener('input',syncPrivateFields);cvInit();}
+  if(view==='private'&&$('#private-profile')){clearPrivate();$('#private-profile').addEventListener('input',syncPrivateFields);$('#private-job').addEventListener('input',()=>{syncPrivateFields();jobInvalidate();});cvInit();jobInit();}
   if(view==='data'&&!sample)$('#backup-file').addEventListener('change',restore);
 }
 function go(v){if(view==='private'){if(v==='private')return;if(!leavePrivate())return;}view=v;render();$('#main').focus();window.scrollTo(0,0);}

@@ -52,9 +52,11 @@ function cvReview(){
     return '<p class="flag">Before exporting, go back and confirm your details and each entry. Add at least one work, project, education or skill entry. Check date formats, field limits and unfinished entries; remove entries you do not want included.</p>';
   }
   const recommendation=CVModel.recommendTemplate(cvContext);
+  const check=CVModel.inspectPlainText(plan);
   return '<p class="help">Suggested layout: '+esc(cvLayouts[recommendation])+'. All three use the same facts with different section order. Follow the employer’s requested format. No layout guarantees a hiring or screening result.</p>'+
     '<label for="cv-layout">CV layout<select id="cv-layout">'+Object.entries(cvLayouts).map(([v,l])=>cvOption(v,l,cvVariant)).join('')+'</select></label>'+
     '<section class="cv-preview" aria-label="CV preview">'+cvDoc(plan)+'</section>'+
+    '<section aria-label="Local text check"><h3>Local text check</h3><p>Sections detected in the generated plain text: '+esc(check.detected.join(', ')||'none')+'. '+(check.inOrder?'These section headings appear in the selected order.':'Some headings are missing, repeated or out of order; inspect the text before exporting.')+'</p><p class="help">This checks the local plain text only. It does not inspect the saved PDF or predict how an employer’s software will read it.</p></section>'+
     '<p class="help">This preview is generated from your confirmed text. The CV uses a single-column layout with selectable text. After saving a PDF, open it and test selecting/copying its text in order; check all pages and employer instructions. We do not automatically inspect your individual downloaded PDF or predict an ATS result.</p>'+
     cvConfirm('preview','I checked the preview and approve the content for export.',cvReviewed)+
     '<div class="actions"><button type="button" data-action="cv-download" id="cv-download"'+(cvReviewed?'':' disabled')+'>Download CV text</button><button type="button" data-action="cv-print" id="cv-print-button"'+(cvReviewed?'':' disabled')+'>Print / Save as PDF</button></div>'+
@@ -112,7 +114,7 @@ function cvSync(changed){
 }
 function cvInit(){
   const root=$('#cv-builder');if(!root)return;
-  root.addEventListener('input',e=>{$('#cv-print')?.replaceChildren();cvSync(e.target);});cvRender();
+  root.addEventListener('input',e=>{$('#cv-print')?.replaceChildren();cvSync(e.target);jobInvalidate();});cvRender();
 }
 function cvDownload(plan){
   const blob=new Blob([plan.plainText],{type:'text/plain;charset=utf-8'});
@@ -133,6 +135,7 @@ function cvExport(print){
 window.addEventListener('afterprint',()=>$('#cv-print')?.replaceChildren());
 function cvAction(action){
   if(!cvActive())return;
+  if(!['cv-download','cv-print'].includes(action))jobSuspend();
   $('#cv-print')?.replaceChildren();cvSync();const [verb,arg]=action.split(':');
   if(verb==='cv-start'){
     if(cvMode||!['fresh','existing'].includes(arg))return;

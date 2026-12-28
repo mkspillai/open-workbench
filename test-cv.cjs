@@ -66,3 +66,13 @@ test('single known date is labeled as start or end, not an invented period',()=>
   const d=draft(profiles[0]);d.projects[0].end='';assert.ok(CV.compileCV(d,'A').plainText.includes('From 2025-10'));
   d.projects[0].start='';d.projects[0].end='2026-05';assert.ok(CV.compileCV(d,'B').plainText.includes('Until 2026-05'));
 });
+
+test('local text check detects ordered headings and flags ambiguous or missing ones',()=>{
+  const d=draft(profiles[0]),plan=CV.compileCV(d,'A'),ok=CV.inspectPlainText(plan);
+  assert.deepEqual(ok.detected,plan.sections.map(s=>s.label));assert.equal(ok.inOrder,true);
+  const label=plan.sections[0].label;
+  const duplicate=CV.inspectPlainText({...plan,plainText:plan.plainText+label+'\n'});
+  assert.deepEqual(duplicate.ambiguous,[label]);assert.equal(duplicate.inOrder,false);
+  const missing=CV.inspectPlainText({...plan,plainText:plan.plainText.replace(label+'\n','')});
+  assert.deepEqual(missing.missing,[label]);assert.equal(missing.inOrder,false);
+});

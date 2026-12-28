@@ -84,6 +84,19 @@ const CVModel=(()=>{
     const sequence=[...header,...sections.flatMap(s=>[s.label,...s.records.flat()])];
     return {language:p.language,variant,header,sections,plainText:sequence.join('\n')+'\n'};
   }
-  return Object.freeze({compileCV,confirmedProfile,recommendTemplate,factualStatement});
+  // Inspect the actual local text, without making claims about a saved PDF or ATS.
+  function inspectPlainText(plan){
+    if(!obj(plan)||typeof plan.plainText!=='string'||!Array.isArray(plan.sections))error();
+    const lines=plan.plainText.split('\n'),detected=[],ambiguous=[],missing=[],positions=[];
+    for(const section of plan.sections){
+      if(!obj(section)||typeof section.label!=='string')error();
+      const hits=[];for(let i=0;i<lines.length;i++)if(lines[i]===section.label)hits.push(i);
+      if(hits.length===0)missing.push(section.label);
+      else if(hits.length>1)ambiguous.push(section.label);
+      else{detected.push(section.label);positions.push(hits[0]);}
+    }
+    return {detected,ambiguous,missing,inOrder:!ambiguous.length&&!missing.length&&positions.every((p,i)=>i===0||positions[i-1]<p)};
+  }
+  return Object.freeze({compileCV,confirmedProfile,recommendTemplate,factualStatement,inspectPlainText});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=CVModel;

@@ -50,3 +50,44 @@ test('explicit mandatory language survives even under a nonqualification heading
   const r=J.parsePosting('Benefits:\nPaid leave\n- Must hold a valid licence.');
   assert.equal(r.length,1);assert.equal(r[0].designation,'required');
 });
+
+test('mixed priorities remain unclear rather than making a preference mandatory',()=>{
+  const s='Required qualifications:\n- Excel experience required; SQL preferred.';
+  const [row]=J.parsePosting(s);
+  assert.equal(row.sourceSpan,'Excel experience required; SQL preferred.');
+  assert.equal(s.slice(row.start,row.end),row.sourceSpan);
+  assert.equal(row.designation,'unclear');
+});
+
+test('explicit applicant work authorization is retained under benefits',()=>{
+  const s='Benefits:\n- Paid leave\n- Applicants must be authorized to work in the United States.';
+  const rows=J.parsePosting(s);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].designation,'required');
+  assert.equal(rows[0].kind,'work-authorization');
+  assert.equal(s.slice(rows[0].start,rows[0].end),'Applicants must be authorized to work in the United States.');
+});
+
+test('negated requirements are not presented as mandatory under a required heading',()=>{
+  const posting='Required qualifications:\n- No prior experience required.\n- A degree is not required.\n- No se requiere título universitario.\n- CRM experience.';
+  const rows=J.parsePosting(posting);
+  assert.deepEqual(rows.map(r=>r.designation),['unclear','unclear','unclear','required']);
+});
+
+test('retain work-authorization language even under an unrelated heading',()=>{
+  const posting='Benefits:\n- Paid leave.\n- Applicants need work authorization in the country of employment.';
+  const rows=J.parsePosting(posting);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].kind,'work-authorization');
+  assert.equal(rows[0].designation,'unclear');
+  assert.equal(posting.slice(rows[0].start,rows[0].end),rows[0].sourceSpan);
+});
+
+test('word overlaps are literal suggestions, never qualification decisions',()=>{
+  assert.deepEqual(J.sharedTerms('Required: CRM and data analysis','Sales work using CRM for data reports.'),['CRM','data']);
+  assert.deepEqual(J.sharedTerms('Se requiere análisis de datos','Experiencia con análisis de datos.'),['análisis','datos']);
+  assert.deepEqual(J.sharedTerms('Experience required','Relevant experience'),[]);
+  assert.deepEqual(J.sharedTerms('No prior experience required','No CRM experience yet'),[]);
+  assert.deepEqual(J.sharedTerms('SQL experience','No SQL experience yet'),['SQL']);
+  assert.throws(()=>J.sharedTerms(null,'CRM'));
+});

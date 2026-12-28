@@ -1,0 +1,196 @@
+"""Regression checks for synthetic job-review integrity and keyboard focus."""
+import unittest
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+ROOT=Path(__file__).parent
+POSTING='Required qualifications:\n- CRM experience.\n- Available on weekends.'
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self,*_): pass
+
+class JobReviewAudit(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server=ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=str(ROOT)))
+        Thread(target=cls.server.serve_forever,daemon=True).start()
+        cls.url=f'http://127.0.0.1:{cls.server.server_port}/index.html'
+        cls.playwright=sync_playwright().start()
+        cls.browser=cls.playwright.chromium.launch(headless=True,args=['--no-sandbox'])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close();cls.playwright.stop();cls.server.shutdown();cls.server.server_close()
+
+    def setUp(self):
+        self.ctx=self.browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
+        self.page=self.ctx.new_page();self.page.set_default_timeout(3000);self.dialogs=[];self.accept_dialogs=False
+        self.page.on('dialog',self.reject_dialog)
+        self.page.clock.install(time='2026-12-28T12:00:00Z')
+        self.page.goto(self.url)
+        self.page.get_by_role('button',name='Private workspace',exact=True).click()
+        self.builder=self.page.locator('#cv-builder');self.review=self.page.locator('#job-review')
+        self.builder.get_by_role('button',name='Start from scratch',exact=True).click()
+        self.page.get_by_label('I confirm the details above; blank fields will be omitted.').check()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.builder.get_by_role('button',name='Add work or volunteer role',exact=True).click()
+        self.page.get_by_label('Role or project title').fill('Fictional sales associate')
+        self.page.get_by_label('Start (YYYY or YYYY-MM; optional)').fill('2021-01')
+        self.page.get_by_label('End (YYYY, YYYY-MM or present; optional)').fill('2024-01')
+        self.page.get_by_label('What did you actually do? Include tools, responsibilities or a result you know.').fill('Maintained CRM records.')
+        self.page.get_by_label('These facts are accurate and can appear in my CV.').check()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+        self.field=self.page.get_by_label('Fictional job description');self.field.fill(POSTING)
+        self.review.get_by_role('button',name='Review job text').click()
+
+    def tearDown(self): self.ctx.close()
+    def reject_dialog(self,dialog):
+        self.dialogs.append(dialog.message)
+        if self.accept_dialogs:dialog.accept()
+        else:dialog.dismiss()
+    def row(self,n=0): return self.review.locator('fieldset').nth(n)
+    def assess(self):
+        self.row().get_by_label('Your assessment').select_option('documented')
+        self.row().get_by_label('Confirmed CV evidence').select_option(index=1)
+
+    def test_reanalyzing_unchanged_job_does_not_erase_review(self):
+        self.assess()
+        self.review.get_by_role('button',name='Review job text').click()
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'documented')
+        self.assertTrue(self.row().get_by_label('Confirmed CV evidence').input_value())
+
+    def test_job_edit_hides_stale_review_and_reverting_restores_it(self):
+        self.assess();self.field.fill(POSTING+'\nAdditional text')
+        self.assertEqual(self.review.locator('fieldset').count(),0)
+        self.assertEqual(self.review.locator('#job-report').count(),0)
+        self.field.fill(POSTING)
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'documented')
+
+    def test_suspended_review_is_cleared_with_workspace(self):
+        self.assess();self.field.fill(POSTING+' changed')
+        self.assertIn('remains in this session',self.review.inner_text())
+        self.assertTrue(self.page.evaluate('jobReviewState !== null'))
+        self.accept_dialogs=True
+        self.page.get_by_role('button',name='Clear private workspace',exact=True).click()
+        self.assertTrue(self.page.evaluate('jobReviewState === null'))
+        self.assertEqual(self.field.input_value(),'')
+
+    def test_replacing_a_review_requires_confirmation(self):
+        self.assess();self.field.fill(POSTING+'\n- Another requirement.')
+        self.review.get_by_role('button',name='Review job text').click()
+        self.assertTrue(self.dialogs,'Replacing an unsaved review should ask first')
+        self.field.fill(POSTING)
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'documented')
+
+    def test_confirmed_replacement_starts_a_new_unreviewed_assessment(self):
+        self.assess();self.field.fill(POSTING+'\n- Another requirement.')
+        self.accept_dialogs=True
+        self.review.get_by_role('button',name='Review job text').click()
+        self.assertTrue(self.dialogs)
+        self.assertEqual(self.review.locator('fieldset').count(),3)
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'unreviewed')
+
+    def test_changed_cv_never_restores_a_stale_review(self):
+        self.assess()
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        self.page.get_by_label('What did you actually do? Include tools, responsibilities or a result you know.').fill('Updated fictional evidence.')
+        self.page.get_by_label('These facts are accurate and can appear in my CV.').check()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+        self.assertEqual(self.review.locator('fieldset').count(),0)
+        self.assertEqual(self.review.locator('#job-report').count(),0)
+
+    def test_cv_navigation_and_reapproval_preserve_matching_review(self):
+        self.assess()
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        self.assertEqual(self.review.locator('fieldset').count(),0)
+        self.assertIn('previous review is paused',self.review.inner_text())
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'documented')
+
+    def test_cancelled_cv_removal_preserves_review_after_reapproval(self):
+        self.assess()
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        self.builder.get_by_role('button',name='Back',exact=True).click()
+        self.builder.get_by_role('button',name='Remove this entry',exact=True).click()
+        self.assertTrue(self.dialogs)
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.builder.get_by_role('button',name='Next',exact=True).click()
+        self.page.get_by_label('I checked the preview and approve the content for export.').check()
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'documented')
+
+    def test_confirmed_work_dates_are_visible_in_selected_evidence(self):
+        self.assess()
+        option=self.row().get_by_label('Confirmed CV evidence').locator('option').nth(1).inner_text()
+        self.assertIn('2021-01',option);self.assertIn('2024-01',option)
+        self.review.get_by_role('button',name='Show action report').click()
+        report=self.review.locator('#job-report').inner_text()
+        self.assertIn('2021-01',report);self.assertIn('2024-01',report)
+
+    def test_word_overlap_is_explained_and_never_sets_a_qualification(self):
+        self.assertIn('Possible shared words',self.row().inner_text())
+        self.assertIn('CRM',self.row().inner_text())
+        self.assertIn('not proof of qualification',self.row().inner_text())
+        self.assertEqual(self.row().get_by_label('Your assessment').input_value(),'unreviewed')
+
+    def test_partial_evidence_requires_a_confirmed_cv_entry(self):
+        self.row().get_by_label('Your assessment').select_option('partial')
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('Select confirmed CV evidence',self.review.locator('#job-error').inner_text())
+        self.row().get_by_label('Confirmed CV evidence').select_option(index=1)
+        self.review.get_by_role('button',name='Show action report').click()
+        self.assertIn('Partial evidence — confirm',self.review.locator('#job-report').inner_text())
+
+    def test_screening_sources_are_marked_stale_after_review_window(self):
+        self.assertIn('checked 28 December 2026',self.review.locator('#screening-source-status').text_content())
+        self.page.clock.set_fixed_time('2027-02-03T12:00:00Z')
+        self.review.get_by_role('button',name='Review job text').click()
+        self.assertIn('Source review is overdue',self.review.locator('#screening-source-status').text_content())
+
+    def test_learning_preference_change_clears_previous_results(self):
+        self.row().get_by_label('Your assessment').select_option('missing')
+        self.review.get_by_label('Requirement you want to learn for').select_option(index=1)
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').check()
+        self.review.get_by_role('button',name='Find free study').click()
+        self.assertGreater(self.review.locator('#job-learning a').count(),0)
+        self.review.locator('#job-topic').select_option('data')
+        self.assertEqual(self.review.locator('#job-learning a').count(),0)
+        self.assertFalse(self.review.get_by_label('I have confirmed this is a skill I want to develop.').is_checked())
+        self.review.get_by_role('button',name='Find free study').click()
+        self.assertIn('confirm that you want to develop it',self.review.locator('#job-error').inner_text())
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').check()
+        self.review.get_by_role('button',name='Find free study').click()
+        self.assertGreater(self.review.locator('#job-learning a').count(),0)
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').uncheck()
+        self.assertEqual(self.review.locator('#job-learning a').count(),0)
+
+    def test_manual_source_addition_and_removal_keep_focus(self):
+        start=POSTING.index('CRM')
+        self.field.evaluate('(el,r)=>el.setSelectionRange(r[0],r[1])',[start,start+3])
+        self.review.get_by_role('button',name='Add selected job text').click()
+        self.assertTrue(self.review.locator('fieldset').last.evaluate('(el)=>document.activeElement===el'))
+        self.review.get_by_role('button',name='Remove requirement 3').click()
+        self.assertTrue(self.review.locator('fieldset').last.evaluate('(el)=>document.activeElement===el'))
+
+    def test_changing_learning_requirement_requires_reconfirmation(self):
+        self.row(0).get_by_label('Your assessment').select_option('missing')
+        self.row(1).get_by_label('Your assessment').select_option('missing')
+        self.review.get_by_label('Requirement you want to learn for').select_option(index=1)
+        self.review.get_by_label('I have confirmed this is a skill I want to develop.').check()
+        self.review.get_by_label('Requirement you want to learn for').select_option(index=2)
+        self.assertFalse(self.review.get_by_label('I have confirmed this is a skill I want to develop.').is_checked())
+        self.review.get_by_role('button',name='Find free study').click()
+        self.assertIn('confirm that you want to develop it',self.review.locator('#job-error').inner_text())
+
+    def test_review_rerender_preserves_meaningful_keyboard_focus(self):
+        self.assertTrue(self.review.locator('h2').evaluate('(el)=>document.activeElement===el'))
+
+if __name__=='__main__': unittest.main()
