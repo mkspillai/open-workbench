@@ -41,7 +41,7 @@ Requires Python 3 and Node.js; no runtime dependencies.
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:3ab67fcd9b0c108ac7bcb0a1eb814352208ff1fada4b956b44b3839192440d4d -->
+<!-- coderabbit-ai-generated-section:v1:1ce6028e1b017ddb2e6eedd7f4779a41b52c58c9f8513721e2cdf593d04af8da -->
 
 ```sh
 python3 build.py
@@ -51,6 +51,8 @@ python3 test-security.py
 python3 smoke-test.py
 python3 test-private.py
 python3 test-job-browser.py
+python3 test-job-audit.py
+python3 test-evidence-oracle.py
 # The CV export benchmark also requires Poppler pdftotext:
 python3 test-cv-browser.py
 ```

@@ -50,7 +50,9 @@ try:
         review.get_by_role('button',name='Show action report').click()
         assert 'Select confirmed CV evidence' in review.locator('#job-error').inner_text()
         rows.nth(1).get_by_label('Confirmed CV evidence').select_option(index=1)
+        assert rows.nth(1).get_by_label('Your assessment').input_value()=='unreviewed'
         rows.nth(1).get_by_label('Priority').select_option('preferred')
+        rows.nth(1).get_by_label('Your assessment').select_option('documented')
         review.get_by_role('button',name='Show action report').click()
         assert 'Excel CANARY' in review.locator('#job-report').inner_text()
         with page.expect_download() as result:

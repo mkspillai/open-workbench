@@ -23,6 +23,7 @@ jobs:
       - run: python test-private.py
       - run: python test-job-browser.py
       - run: python test-job-audit.py
+      - run: python test-evidence-oracle.py
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       - run: python test-cv-browser.py
         env:

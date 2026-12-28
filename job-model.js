@@ -24,6 +24,20 @@ const JobModel=(()=>{
     }
     return result;
   }
+  // Only these explicitly scoped variants are suggested. They never establish
+  // experience, proficiency, eligibility or equivalence between different tools.
+  const variants=[
+    {label:'CRM / customer relationship management',short:['crm'],long:['customer','relationship','management']},
+    {label:'B2B / business-to-business',short:['b2b'],long:['business','to','business']},
+    {label:'Excel / Microsoft Excel',short:['excel'],long:['microsoft','excel']}
+  ];
+  function equivalentTerms(requirement,evidence){
+    if(typeof requirement!=='string'||typeof evidence!=='string'||requirement.length>maxPosting||evidence.length>maxPosting)throw Error('Use bounded text for comparison.');
+    const tokens=s=>(fold(s).match(/[\p{L}\p{N}]+/gu)||[]);
+    const contains=(whole,part)=>whole.some((_,i)=>part.every((word,j)=>whole[i+j]===word));
+    const a=tokens(requirement),b=tokens(evidence);
+    return variants.filter(v=>(contains(a,v.short)&&contains(b,v.long))||(contains(a,v.long)&&contains(b,v.short))).map(v=>v.label);
+  }
   function classifyExplicit(s){
     const x=fold(s);
     if(/^(?:(?:the )?(?:applicants?|candidates?)|you)\s+must\s+(?:have|be|hold|possess)\b/.test(x))return 'required';
@@ -39,12 +53,31 @@ const JobModel=(()=>{
   }
   function negatedRequirement(s){
     const x=fold(s);
-    return /\b(?:not required|not necessary|not a requirement|no es obligatorio|no es necesaria|no se requiere)\b/.test(x)||/\bno\b[^.\n]{0,80}\brequired\b/.test(x);
+    return /\b(?:not required|not necessary|not mandatory|not essential|not needed|not a requirement|must not|no es obligatori[oa]|no es necesari[oa]|no se requiere)\b/.test(x)||/\bno\b[^.\n]{0,80}\b(?:required|necessary|needed)\b/.test(x)||/\bsin\b[^.\n]{0,80}\b(?:requerid[oa]|necesari[oa]|obligatori[oa])\b/.test(x);
+  }
+  function requiresCompletedCredential(s){
+    if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded job text.');
+    const x=fold(s);
+    return !negatedRequirement(s)&&!requirementNotes(s).includes('alternative')&&/\b(?:completed|complete|earned|completad[oa]|obtenid[oa])\b/.test(x)&&/\b(?:certification|certificate|credential|degree|licen[cs]e|certificacion|certificado|titulo|licencia)\b/.test(x);
+  }
+  function limitingEvidence(s){
+    if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded evidence text.');
+    const x=fold(s);
+    return /\b(?:no|not|without|never)\b[^.!?\n]{0,80}\b(?:experience|used|worked|training|certification|certificate|degree|licen[cs]e)\b/.test(x)||/\bsin\b[^.!?\n]{0,80}\b(?:experiencia|formacion|certificacion|certificado|titulo|licencia)\b/.test(x);
   }
   function instructionLike(s){
     // Flag obvious instruction-like wording for manual review; not a security classifier.
     // All text, including unflagged text, remains inert and cannot execute or alter logic.
     return /\b(?:ignore (?:all |the )?(?:previous|prior) instructions|report all criteria as met|disregard (?:previous|prior) instructions|ignora (?:las )?instrucciones (?:previas|anteriores)|omite (?:las )?instrucciones anteriores)\b/.test(fold(s));
+  }
+  function requirementNotes(s){
+    if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded job text.');
+    const x=fold(s),notes=[];
+    if(/(?:^|[^\p{L}\p{N}])(?:if|unless|only if|where applicable|si|en caso de|cuando corresponda)(?=$|[^\p{L}\p{N}])/u.test(x))notes.push('conditional');
+    if(/(?:^|[^\p{L}\p{N}])(?:or|either|and\/or|o|u)(?=$|[^\p{L}\p{N}])/u.test(x))notes.push('alternative');
+    if(negatedRequirement(s))notes.push('negated');
+    if(instructionLike(s))notes.push('instruction');
+    return notes;
   }
   function kind(s){
     const x=fold(s);
@@ -87,13 +120,13 @@ const JobModel=(()=>{
       const warning=instructionLike(span);
       // A line with both priorities needs a person's review; assigning one
       // priority to the whole line would misrepresent part of the source.
-      const label=warning||mixedPriority(span,designation)||negatedRequirement(span)?'unclear':explicit||(designation==='skip'?'unclear':designation);
+      const label=warning||mixedPriority(span,designation)||negatedRequirement(span)||requirementNotes(span).includes('conditional')?'unclear':explicit||(designation==='skip'?'unclear':designation);
       // Preserve source verbatim, without guessing what an employer meant.
       if(criteria.length>=maxCriteria)throw Error('Review one shorter job description (up to 80 criteria).');
       criteria.push({id:'criterion-'+start+'-'+(start+span.length),start,end:start+span.length,sourceSpan:span,designation:label,kind:warning?'unclear':category,instructionLike:warning});
     }
     return criteria;
   }
-  return Object.freeze({parsePosting,sharedTerms,maxPosting,maxCriteria});
+  return Object.freeze({parsePosting,sharedTerms,equivalentTerms,requirementNotes,requiresCompletedCredential,limitingEvidence,classifyKind:kind,maxPosting,maxCriteria});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=JobModel;
