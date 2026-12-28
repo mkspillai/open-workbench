@@ -111,6 +111,7 @@ try:
         # Manual novice-style keyboard/locator path, confirmation invalidation, unsafe text.
         builder.get_by_role('button',name='Start from scratch',exact=True).focus()
         page.keyboard.press('Enter')
+        click('Use full editor')
         assert builder.get_by_role('heading',name='About your CV',exact=True).evaluate('(el)=>document.activeElement===el')
         page.get_by_label('Name (optional)',exact=True).fill('CV-CANARY-Álvarez')
         page.get_by_label('I confirm the details above; blank fields will be omitted.',exact=True).check()
@@ -159,6 +160,7 @@ try:
         assert storage()==before
         # Navigation cancel must retain the CV; accepted departure discards it.
         click('Start from scratch')
+        click('Use full editor')
         page.get_by_label('Name (optional)',exact=True).fill('CV-CANARY-Leave')
         decisions.append(False);page.get_by_role('button',name='Application tracker',exact=True).click()
         assert page.get_by_label('Name (optional)',exact=True).input_value()=='CV-CANARY-Leave'
@@ -169,6 +171,7 @@ try:
         buttons={'experience':'Add work or volunteer role','projects':'Add project','education':'Add education or training','skills':'Add skill'}
         for pfile in source['profiles']:
             click('Use existing CV notes' if pfile['id']=='P02' else 'Start from scratch')
+            click('Use full editor')
             i=pfile['identity']
             set_fields({'identity.name':i['name'],'identity.email':i['email'],'identity.portfolio':i.get('portfolio',''),'identity.locationPreference':i.get('locationPreference',''),'target':pfile['target'],'language':pfile['language']})
             approve_all();click('Next')

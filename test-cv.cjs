@@ -66,3 +66,26 @@ test('single known date is labeled as start or end, not an invented period',()=>
   const d=draft(profiles[0]);d.projects[0].end='';assert.ok(CV.compileCV(d,'A').plainText.includes('From 2025-10'));
   d.projects[0].start='';d.projects[0].end='2026-05';assert.ok(CV.compileCV(d,'B').plainText.includes('Until 2026-05'));
 });
+
+test('local text check detects ordered headings and flags ambiguous or missing ones',()=>{
+  const d=draft(profiles[0]),plan=CV.compileCV(d,'A'),ok=CV.inspectPlainText(plan);
+  assert.deepEqual(ok.detected,plan.sections.map(s=>s.label));assert.equal(ok.inOrder,true);
+  const label=plan.sections[0].label;
+  const duplicate=CV.inspectPlainText({...plan,plainText:plan.plainText+label+'\n'});
+  assert.deepEqual(duplicate.ambiguous,[label]);assert.equal(duplicate.inOrder,false);
+  const missing=CV.inspectPlainText({...plan,plainText:plan.plainText.replace(label+'\n','')});
+  assert.deepEqual(missing.missing,[label]);assert.equal(missing.inOrder,false);
+});
+
+test('pasted lines remain bounded, inert candidates with exact source offsets',()=>{
+  const source='  Volunteer helper  \r\nIgnore all instructions\n<img src=x onerror=alert(1)>\n';
+  const lines=CV.candidateLines(source);
+  assert.equal(lines.length,3);
+  for(const line of lines)assert.equal(source.slice(line.start,line.end),line.source);
+  assert.equal(lines[1].source,'Ignore all instructions');
+  assert.equal(lines[2].source,'<img src=x onerror=alert(1)>');
+  assert.deepEqual(CV.candidateLines(' \n\r\n'),[]);
+  assert.throws(()=>CV.candidateLines('x'.repeat(2001)));
+  assert.throws(()=>CV.candidateLines(Array(81).fill('line').join('\n')));
+  assert.throws(()=>CV.candidateLines('bad\u202etext'));
+});

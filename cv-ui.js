@@ -4,21 +4,21 @@ const cvGroups={experience:'Work or volunteering',projects:'Projects or informal
 const cvLayouts={A:'Experience first',B:'Education and projects first',C:'Skills and projects first'};
 const cvStepTitles=['About your CV','Work and projects','Education and skills','Review and export'];
 function cvEmpty(){return {language:'en',target:'',identity:{name:'',email:'',portfolio:'',locationPreference:''},experience:[],projects:[],education:[],skills:[],confirmed:false};}
-let cvDraft=cvEmpty(),cvMode='',cvStep=0,cvContext='unspecified',cvVariant='A',cvSerial=0,cvReviewed=false;
+let cvDraft=cvEmpty(),cvMode='',cvStep=0,cvContext='unspecified',cvVariant='A',cvSerial=0,cvReviewed=false,cvGuide=null;
 const cvTextAttrs=' autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"';
 function cvActive(){return view==='private'&&!sample&&window.top===window.self&&Boolean($('#cv-builder'));}
 function cvHasInput(){return cvMode!=='';}
 function cvClear(){
-  cvDraft=cvEmpty();cvMode='';cvStep=0;cvContext='unspecified';cvVariant='A';cvSerial=0;cvReviewed=false;
+  cvDraft=cvEmpty();cvMode='';cvStep=0;cvContext='unspecified';cvVariant='A';cvSerial=0;cvReviewed=false;cvGuide=null;
   $('#cv-print')?.replaceChildren();
   if($('#cv-builder'))cvRender();
 }
 function cvOption(value,label,current){return '<option value="'+esc(value)+'"'+(value===current?' selected':'')+'>'+esc(label)+'</option>';}
-function cvInput(id,label,value,max=240,multi=false,placeholder=''){
-  const attrs=' id="'+esc(id)+'" data-cv-field="'+esc(id)+'" maxlength="'+max+'"'+cvTextAttrs+(placeholder?' placeholder="'+esc(placeholder)+'"':'');
+function cvInput(id,label,value,max=240,multi=false,placeholder='',describedBy=''){
+  const attrs=' id="'+esc(id)+'" data-cv-field="'+esc(id)+'" maxlength="'+max+'"'+cvTextAttrs+(placeholder?' placeholder="'+esc(placeholder)+'"':'')+(describedBy?' aria-describedby="'+esc(describedBy)+'"':'');
   return '<div class="cv-field"><label for="'+esc(id)+'">'+esc(label)+'</label>'+(multi?'<textarea'+attrs+' rows="3">'+esc(value)+'</textarea>':'<input type="text"'+attrs+' value="'+esc(value)+'">')+'</div>';
 }
-function cvSelect(id,label,opts,current){return '<div class="cv-field"><label for="'+esc(id)+'">'+esc(label)+'</label><select id="'+esc(id)+'" data-cv-field="'+esc(id)+'">'+opts.map(([v,l])=>cvOption(v,l,current)).join('')+'</select></div>';}
+function cvSelect(id,label,opts,current,describedBy=''){return '<div class="cv-field"><label for="'+esc(id)+'">'+esc(label)+'</label><select id="'+esc(id)+'" data-cv-field="'+esc(id)+'"'+(describedBy?' aria-describedby="'+esc(describedBy)+'"':'')+'>'+opts.map(([v,l])=>cvOption(v,l,current)).join('')+'</select></div>';}
 function cvConfirm(id,label,checked){return '<label class="cv-check"><input type="checkbox" data-cv-confirm="'+esc(id)+'"'+(checked?' checked':'')+'><span>'+esc(label)+'</span></label>';}
 function cvRow(group,r,index){
   const id=r.id,field=(k,...a)=>cvInput(id+'.'+k,...a),title=cvGroups[group]+' '+(index+1);
@@ -52,20 +52,27 @@ function cvReview(){
     return '<p class="flag">Before exporting, go back and confirm your details and each entry. Add at least one work, project, education or skill entry. Check date formats, field limits and unfinished entries; remove entries you do not want included.</p>';
   }
   const recommendation=CVModel.recommendTemplate(cvContext);
-  return '<p class="help">Suggested layout: '+esc(cvLayouts[recommendation])+'. All three use the same facts with different section order. Follow the employer’s requested format. No layout guarantees a hiring or screening result.</p>'+
+  const check=CVModel.inspectPlainText(plan);
+  const optional=[];
+  if(!cvDraft.identity.name)optional.push('You can add a name later if you want one on the CV.');
+  if(!cvDraft.identity.email)optional.push('Contact details are optional; add a way to respond only if you choose.');
+  if(!cvDraft.target)optional.push('A job goal is optional and can be added later.');
+  return (optional.length?'<p class="help">'+esc(optional.join(' '))+'</p>':'')+'<p class="help">Suggested layout: '+esc(cvLayouts[recommendation])+'. All three use the same facts with different section order. Follow the employer’s requested format. No layout guarantees a hiring or screening result.</p>'+
     '<label for="cv-layout">CV layout<select id="cv-layout">'+Object.entries(cvLayouts).map(([v,l])=>cvOption(v,l,cvVariant)).join('')+'</select></label>'+
     '<section class="cv-preview" aria-label="CV preview">'+cvDoc(plan)+'</section>'+
-    '<p class="help">This preview is generated from your confirmed text. The CV uses a single-column layout with selectable text. After saving a PDF, open it and test selecting/copying its text in order; check all pages and employer instructions. We do not automatically inspect your individual downloaded PDF or predict an ATS result.</p>'+
+    '<section aria-label="Local text check"><h3>Local text check</h3><p>Sections detected in the generated plain text: '+esc(check.detected.join(', ')||'none')+'. '+(check.inOrder?'These section headings appear in the selected order.':'Some headings are missing, repeated or out of order; inspect the text before exporting.')+'</p><p class="help">This checks the local plain text only. It does not inspect the saved PDF or predict how an employer’s software will read it.</p></section>'+
+    '<p class="help">This preview is generated from your confirmed text. After saving a PDF, open it in a trusted local viewer and check every page for blank or clipped content. Select and copy its text into a local text editor; compare the order, characters and details with this preview. PDF accessibility tags may be missing; check with a screen reader or use the text download if you need an accessible alternative. Clipboard or device features may retain copies. We do not inspect your individual saved PDF or predict an ATS result; follow employer format instructions.</p>'+
     cvConfirm('preview','I checked the preview and approve the content for export.',cvReviewed)+
     '<div class="actions"><button type="button" data-action="cv-download" id="cv-download"'+(cvReviewed?'':' disabled')+'>Download CV text</button><button type="button" data-action="cv-print" id="cv-print-button"'+(cvReviewed?'':' disabled')+'>Print / Save as PDF</button></div>'+
     '<p class="help">Files are unencrypted once saved; check that your file was saved before clearing the workspace. Your browser or printer may retain or sync copies. Choose Save as PDF and turn off browser headers and footers if available. No charge from Open Workbench.</p>';
 }
 function cvRender(){
   const root=$('#cv-builder');if(!root)return;
-  if(!cvMode){root.innerHTML='<h2>Build a CV</h2><p>Start with what you know. Use only fictional details while testing. You do not need AI prompts, an existing CV or a paid account.</p><div class="actions">'+button('Start from scratch','cv-start:fresh')+button('Use existing CV notes','cv-start:existing','secondary')+'</div>';return;}
+  if(!cvMode){root.innerHTML='<h2>Build a CV</h2><p>Start with what you know. Use only fictional details while testing. You do not need AI prompts, an existing CV or a paid account.</p><p class="help">Your answers stay in this tab and are lost when you leave, clear or reload. Downloaded files may remain on your device.</p><div class="actions">'+button('Start from scratch','cv-start:fresh')+button('Use existing CV notes','cv-start:existing','secondary')+'</div>';return;}
+  if(cvGuide){cvGuideRender();return;}
   let body='';
   if(cvStep===0){
-    body='<p>'+ (cvMode==='existing'?'Use the fictional notes above as a reference. Copy only the facts you want included; notes are not automatically parsed or copied.':'Choose a goal, or skip it if you are still exploring.')+'</p><div class="formgrid">'+
+    body='<p>'+ (cvMode==='existing'?'Use the fictional notes in this workspace as a reference. Copy only the facts you want included; notes are not automatically parsed or copied.':'Choose a goal, or skip it if you are still exploring.')+'</p><div class="formgrid">'+
       cvInput('identity.name','Name (optional)',cvDraft.identity.name)+cvInput('identity.email','Contact email (optional)',cvDraft.identity.email)+
       cvInput('identity.locationPreference','Preferred work location (optional)',cvDraft.identity.locationPreference)+cvInput('identity.portfolio','Portfolio address as text (optional)',cvDraft.identity.portfolio)+
       cvInput('target','Target role or career goal (optional)',cvDraft.target)+
@@ -91,7 +98,7 @@ function cvSync(changed){
   for(const el of root.querySelectorAll('[data-cv-field]')){
     const key=el.dataset.cvField,val=el.value;
     let dest,k,approval;
-    if(key==='context'){if(cvContext!==val){cvContext=val;cvVariant=CVModel.recommendTemplate(val);cvDraft.confirmed=false;cvReviewed=false;root.querySelector('[data-cv-confirm="header"]').checked=false;}continue;}
+    if(key==='context'){if(cvContext!==val){cvContext=val;cvVariant=CVModel.recommendTemplate(val);cvDraft.confirmed=false;cvReviewed=false;const cb=root.querySelector('[data-cv-confirm="header"]');if(cb)cb.checked=false;}continue;}
     if(key==='language'||key==='target'){dest=cvDraft;k=key;approval='header';}
     else if(key.startsWith('identity.')){dest=cvDraft.identity;k=key.slice(9);approval='header';}
     else{const [id,name]=key.split('.');const found=cvFind(id);if(!found)continue;dest=found.row;k=name;approval=id;}
@@ -112,7 +119,7 @@ function cvSync(changed){
 }
 function cvInit(){
   const root=$('#cv-builder');if(!root)return;
-  root.addEventListener('input',e=>{$('#cv-print')?.replaceChildren();cvSync(e.target);});cvRender();
+  root.addEventListener('input',e=>{$('#cv-print')?.replaceChildren();cvGuideSync(e.target);cvSync(e.target);jobInvalidate();});cvRender();
 }
 function cvDownload(plan){
   const blob=new Blob([plan.plainText],{type:'text/plain;charset=utf-8'});
@@ -133,12 +140,14 @@ function cvExport(print){
 window.addEventListener('afterprint',()=>$('#cv-print')?.replaceChildren());
 function cvAction(action){
   if(!cvActive())return;
+  if(!['cv-download','cv-print'].includes(action))jobSuspend();
   $('#cv-print')?.replaceChildren();cvSync();const [verb,arg]=action.split(':');
   if(verb==='cv-start'){
     if(cvMode||!['fresh','existing'].includes(arg))return;
-    cvMode=arg;cvRender();$('#cv-step-title')?.focus();return;
+    cvMode=arg;cvGuide=cvGuideStart(arg);cvRender();$('#cv-step-title')?.focus();return;
   }
   if(verb==='cv-download'||verb==='cv-print'){cvExport(verb==='cv-print');return;}
+  if(verb.startsWith('cv-guide-')){cvGuideAction(verb,arg);return;}
   if(verb==='cv-next'||verb==='cv-back'){
     cvStep=Math.max(0,Math.min(3,cvStep+(verb==='cv-next'?1:-1)));cvReviewed=false;cvRender();$('#cv-step-title')?.focus();return;
   }

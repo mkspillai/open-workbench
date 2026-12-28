@@ -1,4 +1,10 @@
-# Free learning catalog (prototype)
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ca0c9e1977199dc8be6e6ff6722837a41b467e251334b3f7edd837997c476072 -->
+
+# Historical M02 learning source notes
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Source review date: 2026-12-27. This is a small manually curated starter catalog, not a comprehensive global database or an enrollment guarantee. A course must have evidence of zero tuition; a credential is free only if the provider says so. Some providers require a free account. Internet, devices, travel, and optional exams are not included. Unknown credential fees are never called free. Links use provider sites, no tracking codes or personal queries. No paid course recommendations.
 
@@ -16,4 +22,10 @@ Provider public pages rechecked (no signup or enrollment); English/Spanish HubSp
 ## Maintenance and limitations
 Refresh course-specific metadata and URL/cost evidence before updating review dates. The prototype stops recommending entries older than 90 days or checked in the future relative to device date. A real maintenance process must rotate per-entry dates, remove changed resources, verify language and country access, and establish access cost (software, credentials, subscriptions) independently. Current experience input changes ordering, not skill assessment. Country coverage is limited to Costa Rica and India; global links do not guarantee local eligibility. No CV or detailed personal data is accepted or persisted by this module. Existing tracker is still unencrypted and is not a sensitive-data vault.
 
-Related issues: #3, #4, #5, #6, #7, #8. Next: validate with real users and expand verified country and topic coverage based on demand, then integrate with consented CV-gap analysis after privacy review.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:abed9ed499b3adee6d60b5c901b9eb4632b513ea8b9709199548a3cd1a288f11 -->
+
+The entries and dates above describe the earlier M02 review. For the latest per-resource checks, unavailable sources, cost distinctions and regional limitations, consult the [current learning resource catalog](docs/verified-learning-resource-catalog.md). The private evidence-to-action prototype remains synthetic-only; real-user validation and the privacy gate remain outstanding.
+
+<!-- /coderabbit-ai-generated:v1 -->

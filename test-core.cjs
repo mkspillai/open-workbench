@@ -14,6 +14,28 @@ test('backup validates and preserves records',()=>assert.deepEqual(W.validate({v
 test('invalid stage and date rejected',()=>{for(const p of [{stage:'Unknown'},{followup:'2027-02-30'},{type:'unknown'},{title:'  '}])assert.throws(()=>W.record({...r,...p}));});
 test('unsafe links and embedded credentials rejected',()=>{for(const source of ['javascript:alert(1)','data:text/html,hello','https://user:pass@example.com','//example.com'])assert.throws(()=>W.record({...r,source}));});
 test('duplicate ids and malformed backup rejected',()=>{assert.throws(()=>W.validate({version:1,records:[r,r]}));assert.throws(()=>W.validate({version:2,records:[]}));assert.throws(()=>W.validate({version:1,records:[null]}));});
+test('untrusted backup prototype keys do not modify prototypes or survive validation',()=>{
+  const raw=JSON.parse('{"version":1,"__proto__":{"polluted":"yes"},"records":[{"id":"synthetic","title":"Role","company":"","type":"job","stage":"Saved","followup":"","notes":"","source":"","__proto__":{"polluted":"yes"}}]}');
+  const validated=W.validate(raw);
+  assert.equal({}.polluted,undefined);
+  assert.equal(Object.hasOwn(validated,'__proto__'),false);
+  assert.equal(Object.hasOwn(validated.records[0],'__proto__'),false);
+  assert.equal(validated.records[0].title,'Role');
+  assert.equal(W.hasUnknownTrackerFields(raw),true);
+});
+test('unknown tracker fields are detectable without rejecting known version 1 records',()=>{
+  assert.equal(W.hasUnknownTrackerFields({version:1,records:[r]}),false);
+  assert.equal(W.hasUnknownTrackerFields({version:1,records:[{...r,legacyExtra:'retain'}]}),true);
+  assert.equal(W.hasUnknownTrackerFields({version:1,records:[],extra:'retain'}),true);
+  assert.throws(()=>W.hasUnknownTrackerFields({records:[null]}));
+});
+test('exact tracker export accepts paired Unicode and rejects lone surrogates',()=>{
+  assert.equal(W.wellFormedText('plain 😀 text'),true);
+  assert.equal(W.wellFormedText('\ud800'),false);
+  assert.equal(W.wellFormedText('\udc00'),false);
+  assert.equal(W.wellFormedText('\ud800x'),false);
+  assert.equal(W.wellFormedText(null),false);
+});
 test('text stored literally for safe rendering',()=>assert.equal(W.record({...r,notes:'<script>alert(1)</script>'}).notes,'<script>alert(1)</script>'));
 test('search and filters combine',()=>{assert.deepEqual(W.filter([r],'analyst','Applied','job'),[r]);assert.deepEqual(W.filter([r],'analyst','Offer','all'),[]);});
 test('dashboard does not count closed opportunities as overdue',()=>assert.deepEqual(W.metrics([r,{...r,id:'2',stage:'Closed'},{...r,id:'3',stage:'Interview',followup:''}],'2027-01-02'),{total:3,active:2,interviews:1,due:1}));
@@ -41,7 +63,7 @@ test('follow-up dates require a real positive year and valid calendar date',()=>
   assert.throws(()=>W.validate({version:1,records:[{...r,followup:'0000-01-01'}]}),/Invalid follow-up date/);
 });
 
-const learn=(overrides={},day='2026-12-27')=>W.learningMatches({topic:'sales',language:'en',country:'unspecified',level:'new',awardOnly:false,...overrides},day);
+const learn=(overrides={},day='2026-12-28')=>W.learningMatches({topic:'sales',language:'en',country:'unspecified',level:'new',awardOnly:false,...overrides},day);
 test('learning advisor matches topic and direct language links at zero tuition',()=>{
  const r=learn({language:'es',country:'CR'});
  assert.deepEqual(r.courses.map(c=>c.id),['inbound','inbound-sales']);
@@ -61,7 +83,7 @@ test('regional leads require selected country and language',()=>{
  assert.equal(learn({country:'IN',awardOnly:true}).regional.length,0);
 });
 test('beginner and experienced learning fit changes result order',()=>{
- assert.equal(learn({topic:'operations'}).courses[0].id,'communication');
+ assert.equal(learn({topic:'operations'}).courses[0].id,'agile');
  assert.equal(learn({topic:'operations',level:'experienced'}).courses[0].id,'project');
 });
 test('stale and future-check catalog fails closed',()=>{
@@ -79,7 +101,7 @@ test('duration and ordering use the verified course language; canonical links',(
  assert.deepEqual(en.map(c=>[c.id,c.minutes]),[['inbound',165],['marketing',204]]);
  assert.deepEqual(es.map(c=>[c.id,c.minutes]),[['inbound',160],['marketing',345]]);
  assert.equal(learn({language:'es'}).courses.find(c=>c.id==='inbound-sales').minutes,201);
- assert.equal(learn({topic:'data',language:'es'}).courses[0].minutes,87);
+ assert.equal(learn({topic:'data',language:'es'}).courses[0].minutes,null);
  assert.equal(learn({topic:'data'}).courses[0].url,'https://learn.microsoft.com/en-us/training/paths/data-analytics-microsoft/');
  assert.equal(learn({language:'es',country:'CR'}).regional[0].url,'https://www.ina.ac.cr/BusquedaCursos/SitePages/Inicio.aspx');
 });
@@ -98,4 +120,48 @@ test('private session validates both bounded fields atomically',()=>{
  assert.throws(()=>a.replaceDraft(null,'text'));
  assert.deepEqual(a.counts(),{profile:4,job:4});
  a.replaceDraft('x'.repeat(W.privateTextLimit),'');assert.equal(a.counts().profile,W.privateTextLimit);
+});
+
+test('learning records distinguish verified, historical, fees and unknown regional eligibility',()=>{
+ const records=W.learningRecords(),ms=records.find(c=>c.id==='power-bi'),agile=records.find(c=>c.id==='agile'),legacy=records.find(c=>c.id==='inbound');
+ assert.equal(ms.verification,'verified-current');assert.equal(ms.credential,'paid');assert.equal(ms.minutes,null);
+ assert.equal(agile.credential,'unknown');assert.equal(agile.minutes,420);assert.ok(agile.links.es);
+ assert.equal(legacy.verification,'previous-review-current-unavailable');assert.match(legacy.region,/not verified/i);
+ for(const c of records){assert.ok(c.assessment&&c.prerequisites&&c.certificate&&c.limitations);assert.ok(Object.values(c.links).every(W.safeLearningURL));}
+});
+test('public learning URLs reject unsafe schemes, hosts, credentials and query strings',()=>{
+ for(const url of ['http://learn.microsoft.com/a','javascript:alert(1)','https://learn.microsoft.com.evil.test/a','https://user:pass@learn.microsoft.com/a','https://learn.microsoft.com:444/a','https://learn.microsoft.com/a?cv=private','https://learn.microsoft.com/a#private',null])assert.equal(W.safeLearningURL(url),false);
+ assert.equal(W.safeLearningURL('https://learn.microsoft.com/en-us/training/'),true);
+});
+test('regional selections never establish eligibility; language stays explicit',()=>{
+ for(const country of ['US','GB','EU','LATAM','other']){const r=learn({topic:'data',language:'es',country},'2026-12-28');assert.ok(r.courses.length);assert.match(r.courses[0].region,/not verified/i);assert.equal(r.regional.length,0);}
+ const r=learn({topic:'operations',language:'es',country:'LATAM'},'2026-12-28');assert.equal(r.courses[0].id,'agile');assert.match(r.courses[0].url,/\/es\//);
+});
+test('screening source registry expires independently and excludes future dates',()=>{
+ const current=W.screeningRegistry('2026-12-28');assert.equal(current.length,3);assert.ok(current.every(s=>!s.stale&&s.status==='verified'&&s.provider&&s.claim&&s.scope&&s.url&&s.checked&&s.due));
+ assert.ok(W.screeningRegistry('2027-01-29').every(s=>s.stale));assert.ok(W.screeningRegistry('2026-12-27').every(s=>s.stale));
+ assert.throws(()=>W.screeningRegistry('bad'));
+});
+
+test('IBM cybersecurity badge fee is unverified and never advertised as a confirmed free award',()=>{
+ const c=W.learningRecords().find(x=>x.id==='cybersecurity');
+ assert.equal(c.credential,'unknown');assert.match(c.award,/unverified|not individually verified/i);assert.match(c.assessment,/not independently verified/i);
+ assert.equal(learn({topic:'technology',awardOnly:true}).courses.some(x=>x.id==='cybersecurity'),false);
+ assert.equal(learn({topic:'technology',awardOnly:false}).courses.some(x=>x.id==='cybersecurity'),true);
+});
+
+test('packaged learning catalog matches canonical runtime records and detects drift',()=>{
+ const fs=require('node:fs'),C=require('./catalog-export.cjs');
+ const doc=fs.readFileSync(require('node:path').join(__dirname,'docs/verified-learning-resource-catalog.md'),'utf8');
+ assert.equal(C.check(doc),true);
+ assert.doesNotMatch(doc,/-->[-#]/);assert.match(doc,/^## Regional public directories$/m);
+ assert.equal(C.check(doc.replace('Digital credential listed; assessment and credential costs are not individually verified.','Free credential.')),false);
+ const data=C.snapshot();assert.deepEqual(data.courses,W.learningRecords());assert.deepEqual(data.regional,W.learningRegions());
+});
+
+test('regional runtime results and exported records share one verification source',()=>{
+ const canonical=W.learningRegions().find(r=>r.country==='CR'&&r.language==='es');
+ const result=learn({country:'CR',language:'es'}).regional.find(r=>r.title===canonical.title);
+ assert.deepEqual(result,canonical);
+ assert.equal(canonical.verification,'previous-review-current-unavailable');assert.equal(canonical.latestAttempt,'2026-12-28');
 });

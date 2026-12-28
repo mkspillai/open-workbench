@@ -12,10 +12,22 @@ Download the standalone [index.html](index.html) from the repository and open it
 - **Opportunity check:** explicit Yes/No/Not sure answers for five warning signs, with verification steps. It does not certify employers, identify scams automatically or perform a background check. See [FTC job scams guidance](https://consumer.ftc.gov/articles/job-scams).
 - **Application tracker:** add, edit, filter and delete job/freelance opportunities, track stages, add follow-up dates and optional notes, and export/restore validated JSON backups.
 - **Free learning advisor (prototype):** curated official course links matched locally to topic, course language, experience and two explicitly selected countries. Free tuition is distinguished from free completion awards; no profile storage or external inference. No paid courses are listed. Details and catalog maintenance: [LEARNING_CATALOG.md](LEARNING_CATALOG.md).
-- **Private workspace (synthetic-only safety prototype):** bounded fictional text is held only while the private view is open; deliberate departure/reset asks before discarding. Reload or close clears the session. Local draft download is explicit and unencrypted; no actual CV workflow yet. Do not enter real personal data before the privacy gate is verified.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:67489be53befb2f7653ad675de35078aa59ae702a7a74fc396d4d9e0d39bea94 -->
+
+- **Private workspace (synthetic-only safety prototype):** fictional CV facts and job text stay in the current session. A guided CV preview, plain-text check, user-reviewed job requirements and local action report are available for testing. The learning catalog can be opened from a user-confirmed learning need. Leaving, clearing or reloading discards the draft; exports are unencrypted. Do not enter real personal data before the integrated privacy and pilot gates are complete.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Example mode:** isolated synthetic entries; your saved records are unchanged.
 
-The app does not search job boards, match resumes, generate proposals, send applications, predict hiring, collect information about applicants, verify businesses, or make employment decisions. Those are potential extensions only after validation with real users. It never asks for passwords or API keys.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:4ab97f5d60a6b79a5349e0c3424d61a480a7c97b3f3f9f52c882fe3a91af6e8c -->
+
+The prototype does not search job boards, automatically decide whether a candidate is qualified, generate proposals, send applications, predict hiring, verify businesses, or make employment decisions. Job evidence classifications are chosen by the user. The private workflow remains for fictional testing and must be validated before real-user use. The app never asks for passwords or API keys.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Privacy
 
@@ -27,15 +39,36 @@ The standalone page uses a hash-based Content Security Policy restricting networ
 
 Requires Python 3 and Node.js; no runtime dependencies.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a555915f1b4c589142cae945aa444796f660e0830d1ac300e8a9d43a8e0d43c2 -->
+
 ```sh
 python3 build.py
-node --test test-core.cjs
-# Optional real Chromium smoke test with Playwright installed:
+node --test test-core.cjs test-cv.cjs test-job.cjs research/validate-cv-fixtures.cjs research/validate-job-pairs.cjs
+python3 test-security.py
+# Browser tests require Playwright and the selected browser binaries:
 python3 smoke-test.py
 python3 test-private.py
-# Synthetic research fixtures (no real applicant info):
-node --test research/validate-cv-fixtures.cjs research/validate-job-pairs.cjs
+python3 test-hardening.py
+python3 test-tracker-opt-in.py
+node catalog-export.cjs --check
+python3 test-cross-browser.py --engine chromium
+python3 test-cross-browser.py --engine firefox
+python3 test-cross-browser.py --engine webkit
+python3 test-job-browser.py
+python3 test-job-audit.py
+python3 test-evidence-oracle.py
+# The guided and CV export checks also require Poppler pdftotext:
+python3 test-guided-browser.py
+python3 test-cv-browser.py
 ```
+
+Tracker saving requires explicit unencrypted-storage consent for the current tab and resets on reload. Existing records remain readable and exportable without enabling saving; a confirmed restore also enables saving for that tab. Disabling saving does not delete stored records. Tracker records containing fields this version does not recognize are protected from normal writes. Export the readable original before explicitly replacing it with a compatible backup. Some corrupt, oversized or malformed originals cannot be exported by the app; preserve the original browser data. Tracker notes remain unencrypted and can contain whatever a user enters.
+
+See the [threat model](docs/open-workbench-threat-model.md) and [independent review checklist](docs/open-workbench-independent-review-checklist.md) for data flows, known limitations and outstanding manual checks. The [screening registry](docs/screening-research-registry.md), [learning catalog](docs/verified-learning-resource-catalog.md) and [future pathways proposal](docs/career-pathways-architecture.md) record source dates, current unknowns and maintenance responsibilities.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Never commit actual job applicant data, private URLs, employer records or credentials. Synthetic fixtures only. Check generated HTML consistency and tests before opening a PR.
 
@@ -43,4 +76,16 @@ Never commit actual job applicant data, private URLs, employer records or creden
 
 We welcome specific, honest usability feedback and reproducible bug reports from genuine users. Test with the example mode first. Please do not include resumes, contact details, private correspondence or bank/account data in public issues. Free core access is the starting principle; no commercial features or commitments currently exist.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:1264532e0fcb9376dbc5a8f41e3c44216b468cb30cf70044060844cd9feac62b -->
+
+## Integration and release
+
+The current unmerged stack is PR #1 (foundation), PR #9 (learning), the synthetic fixture branch, PR #17 (private session), PR #18 (CV), and the job-evidence branch. Review and integrate in dependency order, including the fixture branch; update each downstream base and rerun checks on its resulting head. The job-evidence workflow is still synthetic-only and needs independent review, complete evidence-map validation, accessibility and the consented pilot before release.
+
+Public release also requires the roadmap's privacy, security, hosting and user-value gates and authorization. See [the master roadmap](https://github.com/mkspillai/open-workbench/issues/10) for current status.
+
 MIT license.
+
+<!-- /coderabbit-ai-generated:v1 -->
