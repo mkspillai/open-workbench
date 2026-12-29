@@ -1232,4 +1232,27 @@ class JobReviewAudit(unittest.TestCase):
                 self.page.get_by_label('I checked the preview and approve the content for export.').check()
                 self.v4_check_credential(posting,allowed)
 
+    def test_v10_software_engineering_degree_remains_a_credential(self):
+        posting='BSc Software Engineering required.'
+        for title,allowed in [
+            ('BSc Software Engineering',True),
+            ('BSc Software Engineering preparation course',False),
+            ('BSc Computer Science',False),
+            ('MS Project',False),
+        ]:
+            with self.subTest(title=title):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Status',exact=True).select_option('completed')
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+                row=self.row()
+                row.get_by_label('Requirement type (check suggestion)').select_option('experience-or-skill')
+                row.get_by_label('Your assessment').select_option('missing')
+                row.get_by_label('Next action').select_option('develop')
+                self.assert_blocked('short course cannot establish')
+
 if __name__=='__main__': unittest.main()

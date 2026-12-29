@@ -9,6 +9,9 @@ const JobModel=(()=>{
     skip:['benefits','compensation','salary and benefits','about us','who we are','beneficios','compensación','sobre nosotros','quiénes somos']
   };
   const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().trim();
+  // Regexes that search across tokens only need one horizontal separator.
+  // Raw UTF-16 offsets and line boundaries are calculated before this step.
+  const compactSpacing=s=>s.replace(/[^\S\r\n\u2028\u2029]+/gu,' ');
   const headingMap=new Map(Object.entries(headings).flatMap(([k,v])=>v.map(s=>[fold(s),k])));
   const commonWords=new Set('a an and are as at be by for from in is no not of on or prior the to with without required requirement requirements preferred experience skills skill knowledge using use y o de del la las el los un una en con por para al es se sin requiere experiencia habilidades habilidad conocimiento'.split(' '));
   // These are literal word overlaps for a person to inspect, not evidence or
@@ -195,7 +198,7 @@ const JobModel=(()=>{
   }
   function credentialPolicy(s,reviewedAsCredential=false){
     if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded job text.');
-    const normalized=fold(expandPostingDegreeLabels(s)).replace(/[’‘]/g,"'").replace(/,\s*(?=(?:and\/or|or|o|u)\s)/g,' ');
+    const normalized=fold(expandPostingDegreeLabels(compactSpacing(s))).replace(/[’‘]/g,"'").replace(/,\s*(?=(?:and\/or|or|o|u)\s)/g,' ');
     // Mandatory groups remain separate. An untyped alternative inherits the
     // nearest explicit route only when it is a bare, introduced subject.
     const clauses=mandatoryClauses(normalized);
@@ -251,7 +254,11 @@ const JobModel=(()=>{
   }
   const degreeAbbreviations=new Set('BA BS BSC BENG BBA BCOM MA MS MSC MENG MBA LLB LLM PHD'.split(' '));
   const distinctDegreeAbbreviations=new Set('BSC BENG BBA BCOM MSC MENG MBA LLB LLM PHD'.split(' '));
-  const nonAwardContext=/\b(?:courses?|coursework|prep\w*|preparatori[oa]|cursos?|training|workshops?|taller(?:es)?|bootcamp|sin titulo|tools?|tooling|software|proficiency|applications?|herramientas?|capacitacion)\b/;
+  const nonAwardContext=/\b(?:courses?|coursework|prep\w*|preparatori[oa]|cursos?|training|workshops?|taller(?:es)?|bootcamp|sin titulo|tools?|tooling|proficiency|applications?|herramientas?|capacitacion)\b/;
+  // "Software" is valid in these academic fields; it remains ambiguous
+  // in arbitrary titles, and the course/training checks still apply.
+  const softwareAcademicField=/^(?:(?:in|en|de)\s+)?(?:software (?:engineering|development|systems)|(?:ingenieria|desarrollo|sistemas) de software)\.?$/;
+  const nonAcademicSoftware=(value,subject)=>/\bsoftware\b/.test(value)&&!softwareAcademicField.test(subject);
   const productPrefix=/^ms[.]?\s+(?:office|excel|word|powerpoint|outlook|teams|access|project|dynamics|visio|sharepoint)\b/i;
   // Short undotted labels overlap with occupational and product acronyms.
   // Accept a bounded set of unmistakable fields, or require academic syntax.
@@ -259,7 +266,8 @@ const JobModel=(()=>{
   function degreeLabel(title){
     const value=title.trim();
     const spanish=/^(?:lic|ing|mtr[oa]|mgtr|dr)[.]\s+((?:de|en)\s+\p{L}.*)$/iu.exec(value);
-    if(spanish)return {subject:spanish[1],clear:!nonAwardContext.test(fold(value)),nonAward:false};
+    if(spanish)return {subject:spanish[1],
+      clear:!nonAwardContext.test(fold(value))&&!nonAcademicSoftware(fold(value),fold(spanish[1])),nonAward:false};
     const prefix=/^((?:[A-Za-z][.]?){2,4})(?=$|[\s,:–—-])/.exec(value);
     const suffix=/^(.*?)\s+\(((?:[A-Za-z][.]?){2,4})\)$/.exec(value);
     function award(token){
@@ -270,9 +278,11 @@ const JobModel=(()=>{
     if(!leading&&!trailing)return null;
     const token=leading?prefix[1]:suffix[2];
     const subject=(leading?value.slice(prefix[0].length):suffix[1]).replace(/^\s*[:,–—-]\s*/,'').trim();
-    const nonAward=productPrefix.test(value)||nonAwardContext.test(fold(value))||/\b(?:business|systems?) analyst\b/.test(fold(subject));
+    const normalizedSubject=fold(subject),normalizedTitle=fold(value);
+    const nonAward=productPrefix.test(value)||nonAwardContext.test(normalizedTitle)||
+      nonAcademicSoftware(normalizedTitle,normalizedSubject)||/\b(?:business|systems?) analyst\b/.test(normalizedSubject);
     const clear=!nonAward&&(!leading||distinctDegreeAbbreviations.has(leading)||token.includes('.')||
-      /^(?:in|en|de)\s+\p{L}/u.test(fold(subject))||clearAcademicField.test(fold(subject)));
+      /^(?:in|en|de)\s+\p{L}/u.test(fold(subject))||clearAcademicField.test(normalizedSubject)||softwareAcademicField.test(normalizedSubject));
     return {subject,clear,nonAward};
   }
   function degreeSubject(text){
@@ -382,16 +392,17 @@ const JobModel=(()=>{
       const bullet=span.match(/^(?:[-*•◦▪]|\d{1,3}[.)])\s+/u);
       if(bullet){start+=bullet[0].length;span=span.slice(bullet[0].length);}
       if(!span)continue;
-      const explicit=classifyExplicit(span);
-      const category=kind(span);
+      const working=compactSpacing(span);
+      const explicit=classifyExplicit(working);
+      const category=kind(working);
       // Eligibility can appear outside a qualifications section. Retain it as
       // unclear when priority is not explicit rather than silently omitting it.
-      if(designation==='skip'&&!explicit&&!instructionLike(span)&&category!=='work-authorization')continue;
+      if(designation==='skip'&&!explicit&&!instructionLike(working)&&category!=='work-authorization')continue;
       if(span.length>maxSpan)throw Error('Split long job paragraphs into shorter lines before reviewing.');
-      const warning=instructionLike(span);
+      const warning=instructionLike(working);
       // A line with both priorities needs a person's review; assigning one
       // priority to the whole line would misrepresent part of the source.
-      const label=warning||mixedPriority(span,designation)||negatedRequirement(span)||requirementNotes(span).includes('conditional')?'unclear':explicit||(designation==='skip'?'unclear':designation);
+      const label=warning||mixedPriority(working,designation)||negatedRequirement(working)||requirementNotes(working).includes('conditional')?'unclear':explicit||(designation==='skip'?'unclear':designation);
       // Preserve source verbatim, without guessing what an employer meant.
       if(criteria.length>=maxCriteria)throw Error('Review one shorter job description (up to 80 criteria).');
       criteria.push({id:'criterion-'+start+'-'+(start+span.length),start,end:start+span.length,sourceSpan:span,designation:label,kind:warning?'unclear':category,instructionLike:warning});

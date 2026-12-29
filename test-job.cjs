@@ -541,3 +541,56 @@ test('V9 priority qualifiers and credential expiry in evidence assessment',async
     });
   }
 });
+
+test('V10 software degree requirements and evidence remain distinct from products and training',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const ui=fs.readFileSync(require.resolve('./job-ui.js'),'utf8');
+  const matches=vm.runInNewContext('('+ui.slice(ui.indexOf('function jobCredentialSupported('),ui.indexOf('function jobAllowsStudy(')).trim()+')',{JobModel:J});
+  for(const [posting,title,expected] of [
+    ['BSc Software Engineering required','BSc Software Engineering',true],
+    ['Must hold a B.Sc. in Software Engineering','Software Engineering (BSc)',true],
+    ['MS Software Engineering required','MS in Software Engineering',true],
+    ['Debe tener Ing. en ingeniería de software','Ing. en ingeniería de software',true],
+    ['BSc Software Engineering required','BSc Computer Science',false],
+    ['BSc Software Engineering required','BSc Software Engineering preparation course',false],
+    ['BSc Software Engineering required','BSc Software Engineering professional training',false],
+    ['BSc Software Engineering required','Software proficiency',false],
+    ['BSc Software Engineering required','MS Project',false],
+    ['BSc Software Engineering required','Ing. en ingeniería de software',false],
+  ]){
+    const fact={id:'cv1',group:'education',educationStatus:'completed',title,text:title};
+    assert.equal(J.classifyKind(posting),'credential',posting);
+    assert.equal(matches(J.credentialPolicy(posting),[fact],{cv1:'supporting'}),expected,title+' → '+posting);
+  }
+  assert.equal(J.classifyKind('Experience using MS Project or engineering software.'),'experience-or-skill');
+});
+
+test('V10 whitespace normalization preserves raw UTF-16 spans and line breaks',()=>{
+  const posting='Puesto: 😀 ingeniera\r\n\r\nRequired:\t  BSc Computer Science required.\r\nPreferred:\n - Excel\u00a0\t   and CRM';
+  const rows=J.parsePosting(posting);
+  assert.deepEqual(rows.map(r=>[r.sourceSpan,r.designation]),[
+    ['BSc Computer Science required.','required'],['Excel\u00a0\t   and CRM','preferred'],
+  ]);
+  for(const r of rows){
+    assert.equal(r.start,posting.indexOf(r.sourceSpan));
+    assert.equal(r.end,r.start+r.sourceSpan.length);
+    assert.equal(posting.slice(r.start,r.end),r.sourceSpan);
+  }
+  const compact='Must hold a degree in Physics';
+  assert.deepEqual(J.credentialPolicy('Must\u00a0\t  hold a degree in Physics'),J.credentialPolicy(compact));
+  const [spaced]=J.parsePosting('Must\u00a0\t  hold a degree in Physics');
+  assert.equal(spaced.designation,'required');
+  assert.throws(()=>J.parsePosting('BSc'+' '.repeat(15900)+'Computer Science required'),/Split long job paragraphs/);
+});
+
+test('V10 long whitespace stays within a generous parser time budget',()=>{
+  const {performance}=require('node:perf_hooks');
+  const long='BSc'+' '.repeat(15900)+'Computer Science required';
+  const start=performance.now();
+  for(let i=0;i<4;i++){
+    assert.equal(J.credentialPolicy(long).credential,true);
+    assert.throws(()=>J.parsePosting(long),/Split long job paragraphs/);
+  }
+  const elapsed=performance.now()-start;
+  assert.ok(elapsed<350,'four near-limit policy and posting pairs took '+elapsed.toFixed(1)+' ms');
+});
