@@ -55,10 +55,10 @@ const JobModel=(()=>{
     const x=fold(s);
     return /\b(?:not required|not necessary|not mandatory|not essential|not needed|not a requirement|must not|no es obligatori[oa]|no es necesari[oa]|no se requiere)\b/.test(x)||/\bno\b[^.\n]{0,80}\b(?:required|necessary|needed)\b/.test(x)||/\bsin\b[^.\n]{0,80}\b(?:requerid[oa]|necesari[oa]|obligatori[oa])\b/.test(x);
   }
-  const credentialTerms=/\b(?:licen[cs]es?|licensed|certifications?|certified|certificates?|diplomas?|degrees?|credentials?|bachelor(?:'s)?|master(?:'s)?|doctorate|ph\.?d\.?|professional registration|licencias?|certificacion(?:es)?|certificad[oa]s?|titulo|acreditacion|licenciatura|maestria|doctorado|credencial(?:es)?|permisos? de conducir|registro profesional|colegiacion)\b/;
+  const credentialTerms=/\b(?:licen[cs]es?|licensed|certifications?|certified|certificates?|diplomas?|degrees?|credentials?|bachelor(?:'s)?|master(?:'s)?|doctorate|ph\.?d\.?|professional registration|licencias?|certificacion(?:es)?|certificad[oa]s?|titulo|acreditacion|licenciatura|maestria|doctorado|grado (?:en|universitario)|credencial(?:es)?|permisos? de conducir|registro profesional|colegiacion)\b/;
   const licenseTerms=/\b(?:licen[cs]es?|licensed|professional registration|licencias?|permisos? de conducir|registro profesional|colegiacion)\b/;
   const certificationTerms=/\b(?:certifications?|certificates?|certified|certificacion(?:es)?|certificad[oa]s?|acreditacion)\b/;
-  const degreeTerms=/\b(?:degrees?|bachelor(?:'s)?|master(?:'s)?|doctorate|ph\.?d\.?|titulo|licenciatura|maestria|doctorado)\b/;
+  const degreeTerms=/\b(?:degrees?|bachelor(?:'s)?|master(?:'s)?|doctorate|ph\.?d\.?|titulo|licenciatura|maestria|doctorado|grado (?:en|universitario))\b/;
   const diplomaTerms=/\bdiplomas?\b/;
   const genericCredentialTerms=/\b(?:credentials?|credencial(?:es)?)\b/;
   const drivingLicense=/\b(?:(?:drivers?(?:['’]s?)?|driving)\s+licen[cs]es?|(?:licencias?|permisos?)\s+(?:de|para)\s+conducir)\b/;
@@ -85,6 +85,22 @@ const JobModel=(()=>{
   const attachmentBoundary=/(\s+(?:together with|along with|alongside|while|with|junto con|mientras|con)\s+|[()[\]:]|\s+[–—]\s+)/;
   const additiveAttachment=/^(?:together with|along with|alongside|while|junto con|mientras)$/;
   const mandatoryBoundary=/(\s*(?:[;,!?]|&)\s*|\.\s+|\s+(?:but|however|pero|sin embargo|and|as well as|y|plus|ademas de|ademas)\s+)/;
+  // Known compound subject names are atomic. Do not infer that arbitrary
+  // conjuncts name a subject: separate obligations must still be checked.
+  const compoundSubjects=/\b(?:health and safety|research and development|food and nutrition|(?:seguridad y salud|salud y seguridad)(?:\s+ocupacional)?|investigacion y desarrollo|alimentacion y nutricion)\b/g;
+  function mandatoryClauses(text){
+    const subjects=[...text.matchAll(compoundSubjects)];
+    const clauses=[];
+    let start=0;
+    for(const boundary of text.matchAll(new RegExp(mandatoryBoundary.source,'g'))){
+      const end=boundary.index+boundary[0].length;
+      if(subjects.some(subject=>subject.index<boundary.index&&end<subject.index+subject[0].length))continue;
+      clauses.push(text.slice(start,boundary.index),boundary[0]);
+      start=end;
+    }
+    clauses.push(text.slice(start));
+    return clauses;
+  }
   const additiveBoundary=/^(?:and|as well as|y|plus|ademas(?: de)?|&|;)$/;
   const mandatoryLabel=/^(?:required|mandatory|essential|obligatorio|indispensable)\s*:\s*/;
   const enrollmentPrefix=/^(?:(?:(?:(?:the )?(?:applicants?|candidates?)|you)\s+)?must (?:be|have)\s+|debe (?:estar|tener)\s+)/;
@@ -94,8 +110,11 @@ const JobModel=(()=>{
   const subjectPrefix=/^(?:(?:(?:the\s+)?(?:applicants?|candidates?)\s+|you\s+)?must\s+(?:be|have|hold|possess)\s+|(?:(?:la persona candidata|las personas candidatas|el candidato|los candidatos|la candidata|las candidatas)\s+)?deb(?:e|en|era|eran)\s+(?:estar|ser|tener|poseer)\s+)/;
   const subjectIntroducer=/\b(?:in|en|de)\s+([\p{L}\p{N}].*)$/u;
   const ambiguousSubject=/\b(?:equivalen\w*|if|unless|provided|si|salvo|not|no|without|sin|accepted|aceptad[oa]s?|ongoing|experience|experiencia|skills?|habilidades?|eligible|eligibilidad)\b/;
+  // Only strip clause-ending role framing. Words that name the credential
+  // or impose a condition elsewhere in the clause are not discarded.
+  const roleFrame=/\s+(?:for (?:this|the) (?:role|position|job|vacancy)|para (?:este|el) (?:puesto|cargo|rol|empleo)|para (?:esta|la) (?:vacante|posicion))\s*[.!]?$/;
   function bareSubject(part){
-    const phrase=part.trim().replace(/\s+(?:(?:is\s+)?(?:required|mandatory)|(?:es\s+)?(?:obligatori[oa]|requerid[oa]))\s*[.!]?$/,'').replace(/[.!]$/,'').trim();
+    const phrase=part.trim().replace(roleFrame,'').replace(/\s+(?:(?:is\s+)?(?:required|mandatory)|(?:es\s+)?(?:obligatori[oa]|requerid[oa]))\s*[.!]?$/,'').replace(/[.!]$/,'').trim();
     if(!/^[\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+){0,7}$/u.test(phrase)||
       credentialTerms.test(phrase)||ambiguousSubject.test(phrase)||otherCondition.test(phrase)||
       currencyTerms.test(phrase)||embeddedObligation.test(phrase)||endedCredential.test(phrase)||mentionsDuration(phrase))return [];
@@ -103,7 +122,7 @@ const JobModel=(()=>{
   }
   // Compare named certification terms with the confirmed credential title.
   function certificationSubject(s){
-    return (fold(s).replace(subjectPrefix,'').match(/[\p{L}\p{N}]+/gu)||[]).filter(token=>
+    return (fold(s).replace(subjectPrefix,'').replace(roleFrame,'').match(/[\p{L}\p{N}]+/gu)||[]).filter(token=>
       !commonWords.has(token)&&!certificationContextWords.has(token)&&!credentialTerms.test(token))
       .map(token=>token==='tecnica'?'tecnico':token);
   }
@@ -147,6 +166,7 @@ const JobModel=(()=>{
     return {
       option,shared,sharedSubject:shared?certificationSubject(introduced[1]):[],
       subject:option==='certification-in-progress'?certificationSubject(progress[1]):
+        option==='completed-degree'?degreeSubject(primary):
         (option.endsWith('-certification')||option==='completed-credential'||(option==='current-license'&&!drivingLicense.test(primary)))?certificationSubject(primary):[],
       driving:option==='current-license'&&drivingLicense.test(primary),
       mentionsCredential:mentions||attachedCredential||enrolled,
@@ -158,10 +178,10 @@ const JobModel=(()=>{
   }
   function credentialPolicy(s,reviewedAsCredential=false){
     if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded job text.');
-    const normalized=fold(s).replace(/[’‘]/g,"'").replace(/,\s*(?=(?:and\/or|or|o|u)\s)/g,' ');
+    const normalized=fold(expandPostingDegreeLabels(s)).replace(/[’‘]/g,"'").replace(/,\s*(?=(?:and\/or|or|o|u)\s)/g,' ');
     // Mandatory groups remain separate. An untyped alternative inherits the
     // nearest explicit route only when it is a bare, introduced subject.
-    const clauses=normalized.split(mandatoryBoundary);
+    const clauses=mandatoryClauses(normalized);
     const groups=[];
     let mentionsCredential=false,ambiguous=false,unsupportedCondition=false;
     if(alternatives.test(normalized)&&clauses.some((part,i)=>i%2===1&&additiveBoundary.test(part.trim())))ambiguous=true;
@@ -212,11 +232,63 @@ const JobModel=(()=>{
     if(genericCredentialTerms.test(text))return 'completed-credential';
     return null;
   }
+  const degreeAbbreviations=new Set('BA BS BSC BENG BBA BCOM MA MS MSC MENG MBA LLB LLM PHD'.split(' '));
+  const distinctDegreeAbbreviations=new Set('BSC BENG BBA BCOM MSC MENG MBA LLB LLM PHD'.split(' '));
+  const nonAwardContext=/\b(?:courses?|coursework|prep\w*|preparatori[oa]|cursos?|training|workshops?|taller(?:es)?|bootcamp|sin titulo|tools?|tooling|software|proficiency|applications?|herramientas?|capacitacion)\b/;
+  const productPrefix=/^ms[.]?\s+(?:office|excel|word|powerpoint|outlook|teams|access|project|dynamics|visio|sharepoint)\b/i;
+  // Short undotted labels overlap with occupational and product acronyms.
+  // Accept a bounded set of unmistakable fields, or require academic syntax.
+  const clearAcademicField=/^(?:economics|history|english(?: literature)?|literature|mathematics|physics|chemistry|biology|computer science|data science|psychology|philosophy|sociology|political science|business administration|business studies|accounting|finance|statistics|engineering|educacion|historia|economia|informatica|matematicas|fisica|quimica|biologia|psicologia|administracion)\.?$/;
+  function degreeLabel(title){
+    const value=title.trim();
+    const spanish=/^(?:lic|ing|mtr[oa]|mgtr|dr)[.]\s+((?:de|en)\s+\p{L}.*)$/iu.exec(value);
+    if(spanish)return {subject:spanish[1],clear:!nonAwardContext.test(fold(value)),nonAward:false};
+    const prefix=/^((?:[A-Za-z][.]?){2,4})(?=$|[\s,:–—-])/.exec(value);
+    const suffix=/^(.*?)\s+\(((?:[A-Za-z][.]?){2,4})\)$/.exec(value);
+    function award(token){
+      const letters=token.replace(/\./g,''),key=letters.toUpperCase();
+      return degreeAbbreviations.has(key)&&(letters===key||distinctDegreeAbbreviations.has(key))?key:null;
+    }
+    const leading=prefix&&award(prefix[1]), trailing=suffix&&award(suffix[2]);
+    if(!leading&&!trailing)return null;
+    const token=leading?prefix[1]:suffix[2];
+    const subject=(leading?value.slice(prefix[0].length):suffix[1]).replace(/^\s*[:,–—-]\s*/,'').trim();
+    const nonAward=productPrefix.test(value)||nonAwardContext.test(fold(value))||/\b(?:business|systems?) analyst\b/.test(fold(subject));
+    const clear=!nonAward&&(!leading||distinctDegreeAbbreviations.has(leading)||token.includes('.')||
+      /^(?:in|en|de)\s+\p{L}/u.test(fold(subject))||clearAcademicField.test(fold(subject)));
+    return {subject,clear,nonAward};
+  }
+  function degreeSubject(text){
+    const label=degreeLabel(text);
+    if(label?.clear)return certificationSubject(label.subject);
+    const normalized=fold(text).replace(subjectPrefix,'').replace(roleFrame,'')
+      .replace(/\b(?:bachelor|master)(?:'s)? of (?:science|arts)\b/,'degree')
+      .replace(/\b(?:university|academic|universitari[oa]s?|academic[oa]s?)\b/g,' ');
+    return certificationSubject(normalized.replace(degreeTerms,' '));
+  }
+  // Expand award labels for policy parsing only. The original posting and
+  // offsets are retained. Unclear mandatory labels cannot become skill gaps.
+  function expandPostingDegreeLabels(input){
+    return input.split(/(\s+(?:and\/or|and|or|y|o|u|pero|but|as well as)\s+|[;,]\s*)/i).map((part,i)=>{
+      if(i%2===1)return part;
+      const normalized=part.normalize('NFKD').replace(/\p{M}/gu,'').trim();
+      const framed=normalized.match(/^(?:(?:(?:(?:the\s+)?(?:applicants?|candidates?)\s+|you\s+)?must\s+(?:have|hold|possess|be)|(?:(?:la persona candidata|las personas candidatas|el candidato|los candidatos|la candidata|las candidatas)\s+)?deb(?:e|en|era|eran)\s+(?:tener|poseer|ser)|(?:required|mandatory|essential|obligatorio|indispensable)\s*:|completed|completad[oa])\s*)+/i)?.[0]||'';
+      const awardText=normalized.slice(framed.length).replace(/^(?:an?|un[ao]?)\s+/i,'');
+      const requirementTail=/\s+(?:(?:is\s+)?(?:required|mandatory|essential)|(?:es\s+)?(?:requerid[oa]|obligatori[oa]))\s*[.!]?$/i;
+      const tail=awardText.match(requirementTail)?.[0]||'';
+      const clean=awardText.replace(requirementTail,'').trim();
+      const label=degreeLabel(clean);
+      if(!label||label.nonAward)return part;
+      if(!label.clear)return 'degree equivalence requires clarification';
+      const subject=label.subject.replace(/^(?:in|en|de)\s+/i,'');
+      return framed+'degree'+(subject?' in '+subject:'')+tail;
+    }).join('');
+  }
   function credentialEvidenceKind(title,details=title){
     const text=credentialText(fold(title)), context=fold(details);
     const notCurrent=/\b(?:(?:not|non|no longer)[ -]+(?:current|active|valid)|no\s+(?:vigente|activ[oa]|valid[oa]))\b/;
     if(endedCredential.test(context)||limitingEvidence(context))return null;
-    const kind=credentialKind(text);
+    const kind=credentialKind(text)||(degreeLabel(title)?.clear?'completed-degree':null);
     const current=currencyTerms.test(text)&&!notCurrent.test(context);
     if(kind==='current-license'&&!current)return null;
     if(kind==='current-certification'&&!current)return 'completed-certification';
@@ -225,7 +297,7 @@ const JobModel=(()=>{
   function matchesCredentialRoute({option,subject,driving},fact){
     const inProgress=fact.educationStatus==='in-progress';
     const kind=credentialEvidenceKind(fact.title,fact.text);
-    const titleTerms=certificationSubject(fact.title);
+    const titleTerms=option==='completed-degree'?degreeSubject(fact.title):certificationSubject(fact.title);
     if(option==='enrollment')return inProgress;
     if(option==='certification-in-progress')return inProgress&&
       (kind==='completed-certification'||kind==='current-certification')&&subject.every(term=>titleTerms.includes(term));

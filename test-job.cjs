@@ -343,3 +343,96 @@ test('V6 credential grammar preserves alternatives without dropping obligations'
     });
   }
 });
+
+test('V7 degree titles, compound subjects and bounded requirement framing',async t=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const ui=fs.readFileSync(require.resolve('./job-ui.js'),'utf8');
+  const matches=vm.runInNewContext('('+ui.slice(ui.indexOf('function jobCredentialSupported('),ui.indexOf('function jobAllowsStudy(')).trim()+')',{JobModel:J});
+  for(const [posting,titles,expected,status='completed'] of [
+    ['Completed degree in computer science required.',['BSc Computer Science'],true],
+    ['Completed degree required.',['B.S. Computer Science'],true],
+    ['Completed degree required.',['MSc Data Science'],true],
+    ['Completed degree required.',['BA Economics'],true],
+    ['Completed degree required.',['MBA'],true],
+    ['Completed degree required.',['Computer Science (BSc)'],true],
+    ['Completed degree required.',['MS Office'],false],
+    ['Completed degree required.',['MS Excel proficiency'],false],
+    ['Título universitario completado.',['Lic. en administración'],true],
+    ['Título universitario completado.',['Ing. en sistemas'],true],
+    ['Título universitario completado.',['Grado en informática'],true],
+    ['Completed degree required.',['BSc prep course'],false],
+    ['Completed degree required.',['Course in computer science'],false],
+    ['Completed degree required.',['Introduction to BA tools'],false],
+    ['Completed degree required.',['BSc Computer Science'],false,'in-progress'],
+    ['Completed degree required.',['BSc Computer Science'],false,'unknown'],
+    ['Completed certification in health and safety.',['Health and safety certificate'],true],
+    ['Certificación completada en salud y seguridad.',['Certificado de salud y seguridad'],true],
+    ['Completed certification in research and development.',['Research and development certificate'],true],
+    ['Completed certification in health and safety.',['Health certificate'],false],
+    ['Completed certification in health and safety or first aid.',['First aid certificate'],true],
+    ['Current certification in health and safety or first aid.',['First aid certificate'],false],
+    ['Current certification in health and safety or first aid.',['Current first aid certificate'],true],
+    ['Completed certification in health and safety and a current driving licence.',['Health and safety certificate'],false],
+    ['Completed certification in health and safety and a current driving licence.',['Health and safety certificate','Current driving licence'],true],
+    ['Certification in health and work experience.',['Health certificate'],false],
+    ['Completed certification in first aid or health and current driving licence.',['First aid certificate','Current driving licence'],false],
+    ['First aid certification required for this role.',['First aid certification'],true],
+    ['First aid certification required for this position.',['First aid certification'],true],
+    ['Certificación en primeros auxilios requerida para este puesto.',['Certificado en primeros auxilios'],true],
+    ['Certificación vigente en primeros auxilios para esta vacante.',['Certificado en primeros auxilios'],false],
+    ['Current first aid certification required for the role.',['Current first aid certification'],true],
+    ['First aid certification required for this role.',['Payroll certification'],false],
+    ['First aid certification required for this role.',['First aid certification'],false,'in-progress'],
+    ['First aid certification required for this role.',['First aid certification expired'],false],
+    ['First aid certification required for this role and current driving licence.',['First aid certification'],false],
+    ['Completed certification in bookkeeping or payroll required for this role.',['Payroll certification'],true],
+    ['Certification in bookkeeping or payroll must be current for this role.',['Bookkeeping certification'],false],
+  ]){
+    await t.test(posting+' ← '+titles.join(' + ')+' ['+status+']',()=>{
+      const facts=titles.map((title,i)=>({id:'cv'+i,group:'education',educationStatus:status,title,text:title}));
+      assert.equal(matches(J.credentialPolicy(posting),facts,Object.fromEntries(facts.map(f=>[f.id,'supporting']))),expected);
+    });
+  }
+});
+
+test('revised V7 keeps degree subject and acronym evidence separate',async t=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const ui=fs.readFileSync(require.resolve('./job-ui.js'),'utf8');
+  const matches=vm.runInNewContext('('+ui.slice(ui.indexOf('function jobCredentialSupported('),ui.indexOf('function jobAllowsStudy(')).trim()+')',{JobModel:J});
+  for(const [posting,title,expected] of [
+    ['Completed degree in computer science required','BA History',false],
+    ['Completed degree in computer science required','Bachelor of Science in Computer Science',true],
+    ['Completed computer science degree required','BSc Computer Science',true],
+    ['Completed computer science degree required','BA History',false],
+    ['Completed degree in mathematics or physics required','BSc Physics',true],
+    ['Completed degree in mathematics or physics required','BSc Chemistry',false],
+    ['Título universitario completado en informática','Grado en informática',true],
+    ['Título universitario completado en informática','Lic. en historia',false],
+    ['Completed degree required','MS Project',false],
+    ['Completed degree required','BA tools',false],
+    ['Completed degree required','BA Business Analyst',false],
+    ['Completed degree required','MS Dynamics',false],
+    ['Completed degree required','MS in Project Management',true],
+    ['Completed degree required','BA Economics',true],
+    ['Completed degree required','MSc in Data Science',true],
+    ['BSc Computer Science required','BSc Computer Science',true],
+    ['BSc Computer Science required','BA History',false],
+    ['B.Sc. in Computer Science required','BSc Computer Science',true],
+    ['Must hold an MSc in Data Science','MSc Data Science',true],
+    ['Candidates must hold a BSc in Computer Science','BSc Computer Science',true],
+    ['Las personas candidatas deben tener Lic. en informática','Lic. en informática',true],
+    ['Must hold an MSc in Data Science','Data Science certificate',false],
+    ['Debe tener Lic. en informática','Grado en informática',true],
+    ['Debe tener Lic. en informática','Lic. en historia',false],
+    ['BA required','BA History',false],
+  ]){
+    await t.test(posting+' ← '+title,()=>{
+      const fact={id:'cv1',group:'education',educationStatus:'completed',title,text:title};
+      assert.equal(J.classifyKind(posting),'credential');
+      assert.equal(matches(J.credentialPolicy(posting),[fact],{cv1:'supporting'}),expected);
+    });
+  }
+  assert.equal(J.credentialPolicy('BA required').ambiguous,true);
+  assert.equal(J.classifyKind('Experience using MS Project for scheduling.'),'experience-or-skill');
+  assert.equal(J.classifyKind('Experience with BA tools.'),'experience-or-skill');
+});

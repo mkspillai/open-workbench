@@ -26,7 +26,7 @@ class JobReviewAudit(unittest.TestCase):
         cls.browser.close();cls.playwright.stop();cls.server.shutdown();cls.server.server_close()
 
     def setUp(self):
-        self.ctx=self.browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
+        self.ctx=self.browser.new_context(viewport={'width':390,'height':844},accept_downloads=True,timezone_id='UTC')
         self.page=self.ctx.new_page();self.page.set_default_timeout(3000);self.dialogs=[];self.accept_dialogs=False
         self.page.on('dialog',self.reject_dialog)
         self.page.clock.install(time='2026-12-28T12:00:00Z')
@@ -901,13 +901,14 @@ class JobReviewAudit(unittest.TestCase):
         self.select_study()
         other.get_by_label('Development plan choice').select_option('include')
         self.page.clock.set_fixed_time('2027-03-28T12:00:00Z')
+        self.assertEqual(self.page.evaluate('Intl.DateTimeFormat().resolvedOptions().timeZone'), 'UTC')
         reopen.click()
         self.assertTrue(self.review.get_by_role('button',name='Remove selected resource').is_visible())
         self.assert_export_matches('Selected study')
         plan=self.review.get_by_role('button',name='Show development plan')
         plan.click()
         self.assertIn('Selected study',self.review.locator('#job-plan').inner_text())
-        self.page.clock.set_fixed_time('2027-04-01T12:00:00Z')
+        self.page.clock.set_fixed_time('2027-03-29T00:00:00Z')
         reopen.click()
         self.assertEqual(self.review.get_by_role('button',name='Remove selected resource').count(),0)
         self.assertEqual(self.review.locator('#job-report').text_content(),'')
@@ -1089,6 +1090,53 @@ class JobReviewAudit(unittest.TestCase):
                 self.page.get_by_label('I checked the preview and approve the content for export.').check()
                 self.v4_check_credential(posting,allowed)
                 if title=='Current driving licence':
+                    row=self.row()
+                    row.get_by_label('Requirement type (check suggestion)').select_option('experience-or-skill')
+                    row.get_by_label('Your assessment').select_option('missing')
+                    row.get_by_label('Next action').select_option('develop')
+                    self.assert_blocked('short course cannot establish')
+
+    def test_v7_degree_and_credential_subjects_through_report(self):
+        for title,posting,allowed in [
+            ('BSc Computer Science','Completed degree in computer science required.',True),
+            ('BSc preparation course','Completed degree in computer science required.',False),
+            ('Health and safety certificate','Completed certification in health and safety.',True),
+            ('Health and safety certificate','Completed certification in health and safety and current driving licence.',False),
+            ('First aid certification','First aid certification required for this role.',True),
+            ('First aid certification','Current first aid certification required for this role.',False),
+            ('Certificado en primeros auxilios','Certificación en primeros auxilios requerida para este puesto.',True),
+        ]:
+            with self.subTest(posting=posting,title=title):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Status',exact=True).select_option('completed')
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+
+    def test_v7_revision_named_degrees_and_acronyms_through_report(self):
+        for title,posting,allowed in [
+            ('BA History','Completed degree in computer science required',False),
+            ('BSc Computer Science','Completed degree in computer science required',True),
+            ('MS Project','Completed degree required',False),
+            ('BA tools','Completed degree required',False),
+            ('MS in Project Management','Completed degree required',True),
+            ('BA History','B.Sc. in Computer Science required',False),
+            ('BSc Computer Science','B.Sc. in Computer Science required',True),
+            ('BA History','BA required',False),
+        ]:
+            with self.subTest(posting=posting,title=title):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Status',exact=True).select_option('completed')
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+                if posting.startswith(('B.Sc.','BA required')):
                     row=self.row()
                     row.get_by_label('Requirement type (check suggestion)').select_option('experience-or-skill')
                     row.get_by_label('Your assessment').select_option('missing')
