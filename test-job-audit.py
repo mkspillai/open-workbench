@@ -1255,4 +1255,35 @@ class JobReviewAudit(unittest.TestCase):
                 row.get_by_label('Next action').select_option('develop')
                 self.assert_blocked('short course cannot establish')
 
+    def test_v11_enrollment_metadata_and_issuer_across_outputs(self):
+        enrolled='Currently enrolled in a mathematics degree program'
+        for posting,title,org,status,allowed in [
+            (enrolled+' with a completed internship','Mathematics degree program','','in-progress',False),
+            (enrolled+' with completed coursework','Mathematics degree program','','in-progress',False),
+            (enrolled+' with honors','Mathematics degree program','','in-progress',True),
+            ('First aid certification required','First aid certification','Example University (formerly Example College)','completed',True),
+            ('First aid certification required','First aid certification expired','Red Cross','completed',False),
+            ('First aid certification from Red Cross required','First aid certification','Red Cross','completed',True),
+            ('First aid certification from Red Cross required','First aid certification','Blue Cross','completed',False),
+            ('First aid certification from Red Cross required','First aid certification','','completed',False),
+            ('First aid certification from Red Cross required','Payroll certification','Red Cross First Aid','completed',False),
+            ('Certificación en primeros auxilios emitida por la Cruz Roja requerida','Certificado en primeros auxilios','Cruz Roja','completed',True),
+        ]:
+            with self.subTest(posting=posting,title=title,organization=org):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Organization (optional)').fill(org)
+                edu.get_by_label('Status',exact=True).select_option(status)
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+                if not allowed:
+                    self.review.get_by_role('button',name='Show development plan').click()
+                    self.assertIn('cannot confirm',self.review.locator('#job-error').inner_text())
+                    self.assertEqual(self.review.locator('#job-plan').text_content(),'')
+                    self.row().get_by_label('Your assessment').select_option('partial')
+                    self.assert_export_matches('Partial evidence')
+
 if __name__=='__main__': unittest.main()

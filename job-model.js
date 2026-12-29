@@ -125,6 +125,21 @@ const JobModel=(()=>{
   // Only strip clause-ending role framing. Words that name the credential
   // or impose a condition elsewhere in the clause are not discarded.
   const roleFrame=/\s+(?:for (?:this|the) (?:role|position|job|vacancy)|para (?:este|el) (?:puesto|cargo|rol|empleo)|para (?:esta|la) (?:vacante|posicion))\s*[.!]?$/;
+  const harmlessEnrollmentQualifier=/^(?:honou?rs|honor(?:es)?|distinction|distincion|merito|clases (?:presenciales|en linea|virtuales))[.!]?$/;
+  const issuerSeparator=/\s+(?:issued by|awarded by|from|(?:emitid[oa]s?|otorgad[oa]s?|expedid[oa]s?) por)(?:\s+|$)/i;
+  const priorityTail=/\s+(?:(?:is\s+)?(?:required|mandatory|essential)|(?:es\s+)?(?:obligatori[oa]s?|requerid[oa]s?))\s*[.!]?$/;
+  function issuerName(value){
+    return compactSpacing(fold(value)).replace(/^(?:the|la|el|las|los)\s+/,'').replace(/[.!]+$/,'').trim();
+  }
+  function splitCredentialIssuer(head){
+    const split=issuerSeparator.exec(head);
+    // Only an explicit issuer marker after a credential may introduce an
+    // organization. Spanish "de" alone can be part of the subject.
+    if(!split||!credentialTerms.test(credentialText(head.slice(0,split.index))))return {credential:head,issuer:null};
+    const issuer=issuerName(head.slice(split.index+split[0].length).replace(roleFrame,'').replace(priorityTail,''));
+    const unresolved=priorityQualifier.test(issuer)||/\b(?:must|unless|if|se exige|debe|si)\b/.test(issuer);
+    return {credential:head.slice(0,split.index),issuer:unresolved?'':issuer};
+  }
   function bareSubject(part){
     const phrase=part.trim().replace(roleFrame,'').replace(/\s+(?:(?:is\s+)?(?:required|mandatory)|(?:es\s+)?(?:obligatori[oa]|requerid[oa]))\s*[.!]?$/,'').replace(/[.!]$/,'').trim();
     if(!/^[\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+){0,7}$/u.test(phrase)||
@@ -146,7 +161,8 @@ const JobModel=(()=>{
     const parts=(possession?clause.slice(possession[0].length):clause).split(attachmentBoundary);
     const start=parts.findIndex((part,i)=>i%2===0&&part.trim());
     const head=start<0?'':parts[start].trim();
-    const primary=credentialText(head);
+    const {credential,issuer}=splitCredentialIssuer(head);
+    const primary=credentialText(credential);
     const softwareEntitlement=softwarePossession.test(head)||
       (softwareEntitlementNoun.test(head)&&(Boolean(possession)||clause!==source||
         /\b(?:required|mandatory|obligatori[oa]|requerid[oa])\s*[.!]?$/.test(head)));
@@ -158,16 +174,17 @@ const JobModel=(()=>{
     let attachedCredential=false,attachedCondition=false;
     for(let i=start+2;start>=0&&i<parts.length;i+=2){
       const qualifier=parts[i].trim(),connector=parts[i-1].trim();
-      if(!qualifier||excluded(qualifier)||
+      if(!qualifier||/^[.!?]+$/.test(qualifier)||excluded(qualifier)||
         ((connector==='('||connector===':')&&priorityQualifier.test(qualifier)))continue;
       const text=credentialText(qualifier).trim();
+      if(enrolled&&(connector==='with'||connector==='con'||connector==='(')&&harmlessEnrollmentQualifier.test(text))continue;
       const credential=credentialTerms.test(text)||softwarePossession.test(qualifier)||softwareEntitlementNoun.test(qualifier);
       attachedCredential ||= credential;
-      attachedCondition ||= credential||enrollmentTerms.test(text)||otherCondition.test(text)||mentionsDuration(text)||
+      attachedCondition ||= credential||(enrolled&&text.length>0)||embeddedObligation.test(text)||enrollmentTerms.test(text)||otherCondition.test(text)||mentionsDuration(text)||
         additiveAttachment.test(connector)||
         (mentions&&!enrolled&&text.length>0&&(connector==='with'||connector==='con'));
     }
-    const ambiguous=Boolean(softwareEntitlement)||attachedCondition||
+    const ambiguous=Boolean(softwareEntitlement)||attachedCondition||issuer===''||(enrolled&&issuer!==null)||
       (licenseTerms.test(primary)&&softwareAsset.test(head)&&assetDuty.test(head))||((mentions||attachedCredential)&&/\b(?:equivalen\w*|eligible for licensure)\b/.test(primary));
     let option='';
     if(!excluded(head)){
@@ -179,12 +196,12 @@ const JobModel=(()=>{
     // attachment was not a grammar we can treat as a mandatory/alternative route.
     const enrollmentDetails=enrolled?primary.replace(enrollmentPrefix,'').replace(enrollmentTerms,''):'';
     const mixedEnrollment=enrolled&&(licenseTerms.test(enrollmentDetails)||
-      (mentions&&(embeddedObligation.test(enrollmentDetails)||
-        (certificationTerms.test(enrollmentDetails)&&currencyTerms.test(enrollmentDetails)))));
+      embeddedObligation.test(enrollmentDetails)||
+      (certificationTerms.test(enrollmentDetails)&&currencyTerms.test(enrollmentDetails)));
     const introduced=subjectIntroducer.exec(primary);
     const shared=Boolean(introduced&&option&&option!=='enrollment'&&option!=='certification-in-progress'&&option!=='current-license');
     return {
-      option,shared,sharedSubject:shared?certificationSubject(introduced[1]):[],
+      option,issuer,shared,sharedSubject:shared?certificationSubject(introduced[1]):[],
       subject:option==='certification-in-progress'?certificationSubject(progress[1]):
         option==='completed-degree'?degreeSubject(primary):
         (option.endsWith('-certification')||option==='completed-credential'||(option==='current-license'&&!drivingLicense.test(primary)))?certificationSubject(primary):[],
@@ -203,7 +220,7 @@ const JobModel=(()=>{
     // nearest explicit route only when it is a bare, introduced subject.
     const clauses=mandatoryClauses(normalized);
     const groups=[];
-    let mentionsCredential=false,ambiguous=false,unsupportedCondition=false;
+    let mentionsCredential=false,ambiguous=false,unsupportedCondition=false,hasIssuer=false,unparsedClause=false;
     if(alternatives.test(normalized)&&clauses.some((part,i)=>i%2===1&&additiveBoundary.test(part.trim())))ambiguous=true;
     for(let i=0;i<clauses.length;i+=2){
       const clause=clauses[i].trim();
@@ -216,8 +233,12 @@ const JobModel=(()=>{
         const branch=credentialBranch(part);
         mentionsCredential ||= branch.mentionsCredential;
         ambiguous ||= branch.ambiguous;
+        if(branch.issuer!==null){
+          hasIssuer=true;
+          if(branches.length>1)ambiguous=true;
+        }
         if(branch.option){
-          const route={option:branch.option,subject:branch.subject,driving:branch.driving};
+          const route={option:branch.option,subject:branch.subject,driving:branch.driving,...(branch.issuer?{issuer:branch.issuer}:{})};
           routes.push(route);
           anchor=branch.shared?{route,subject:branch.sharedSubject}:null;
         }else if(branches.length>1){
@@ -230,7 +251,10 @@ const JobModel=(()=>{
             unreadableAlternative=true;
             anchor=null;
           }
-        }else if(branch.unsupported||(joined&&!branch.excluded))unsupportedCondition=true;
+        }else if(!branch.excluded){
+          unparsedClause=true;
+          if(branch.unsupported||joined||embeddedObligation.test(part))unsupportedCondition=true;
+        }
       }
       if(routes.length){
         ambiguous ||= unreadableAlternative;
@@ -238,7 +262,7 @@ const JobModel=(()=>{
       }
     }
     if(!mentionsCredential&&!reviewedAsCredential)return {credential:false,groups:[],ambiguous:false};
-    return {credential:true,groups,ambiguous:ambiguous||unsupportedCondition||(!mentionsCredential&&!groups.length)};
+    return {credential:true,groups,ambiguous:ambiguous||unsupportedCondition||(hasIssuer&&unparsedClause)||(!mentionsCredential&&!groups.length)};
   }
   function requiresCompletedCredential(s,reviewedAsCredential=false){
     const {groups,ambiguous}=credentialPolicy(s,reviewedAsCredential);
@@ -304,16 +328,17 @@ const JobModel=(()=>{
       const requirementTail=/\s+(?:(?:is\s+)?(?:required|mandatory|essential)|(?:es\s+)?(?:requerid[oa]|obligatori[oa]))\s*[.!]?$/i;
       const tail=awardText.match(requirementTail)?.[0]||'';
       const clean=awardText.replace(requirementTail,'').trim();
-      const label=degreeLabel(clean);
+      const issuerMatch=issuerSeparator.exec(clean);
+      const label=degreeLabel(issuerMatch?clean.slice(0,issuerMatch.index):clean);
       if(!label||label.nonAward)return part;
       if(!label.clear)return 'degree equivalence requires clarification';
       const subject=label.subject.replace(/^(?:in|en|de)\s+/i,'');
-      return framed+'degree'+(subject?' in '+subject:'')+tail;
+      return framed+'degree'+(subject?' in '+subject:'')+(issuerMatch?clean.slice(issuerMatch.index):'')+tail;
     }).join('');
   }
   function credentialEvidenceKind(title,details=title){
     const text=credentialText(fold(title).replace(negatedExpiry,' '));
-    const context=fold(details).replace(negatedExpiry,' ');
+    const context=fold(title+' — '+details).replace(negatedExpiry,' ');
     if(endedCredential.test(context)||invalidCredential.test(context)||limitingEvidence(context))return null;
     const kind=credentialKind(text)||(degreeLabel(title)?.clear?'completed-degree':null);
     // Negated expiry removes a blocker; only the confirmed title can
@@ -321,9 +346,10 @@ const JobModel=(()=>{
     if(kind==='current-license'&&!currencyTerms.test(text))return null;
     return kind;
   }
-  function matchesCredentialRoute({option,subject,driving},fact){
+  function matchesCredentialRoute({option,subject,driving,issuer},fact){
+    if(issuer&&issuerName(fact.organization||'')!==issuer)return false;
     const inProgress=fact.educationStatus==='in-progress';
-    const kind=credentialEvidenceKind(fact.title,fact.text);
+    const kind=credentialEvidenceKind(fact.title,fact.credentialEvidence??(fact.organization===undefined?fact.text:''));
     const titleTerms=option==='completed-degree'?degreeSubject(fact.title):certificationSubject(fact.title);
     if(option==='enrollment')return inProgress;
     if(option==='certification-in-progress')return inProgress&&

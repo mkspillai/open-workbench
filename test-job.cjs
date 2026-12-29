@@ -594,3 +594,58 @@ test('V10 long whitespace stays within a generous parser time budget',()=>{
   const elapsed=performance.now()-start;
   assert.ok(elapsed<350,'four near-limit policy and posting pairs took '+elapsed.toFixed(1)+' ms');
 });
+
+test('V11 credential boundaries for enrollment, issuer and education metadata', async t=>{
+  const ui=require('node:fs').readFileSync(require.resolve('./job-ui.js'),'utf8');
+  const supports=require('node:vm').runInNewContext('('+ui.slice(ui.indexOf('function jobCredentialSupported('),ui.indexOf('function jobAllowsStudy(')).trim()+')',{JobModel:J});
+  const enrollment='Currently enrolled in a mathematics degree program';
+  const enrolled={title:'Mathematics degree program',educationStatus:'in-progress'};
+  const aid={title:'First aid certification',organization:'Red Cross'};
+  const spanish={title:'Certificado en primeros auxilios',organization:'Cruz Roja'};
+  for(const [posting,fields,expected] of [
+    [enrollment+' with a completed internship',enrolled,false],
+    [enrollment+' with completed coursework',enrolled,false],
+    [enrollment+' with a supervised internship',enrolled,false],
+    [enrollment+' with a completed diploma',enrolled,false],
+    [enrollment+' (completed certification)',enrolled,false],
+    [enrollment+'; completed internship',enrolled,false],
+    [enrollment+' with unknown supplementary conditions',enrolled,false],
+    [enrollment+' with honors',enrolled,true],
+    [enrollment+' with no prior experience required',enrolled,true],
+    ['Actualmente matriculado en una licenciatura con prácticas completadas',enrolled,false],
+    ['Actualmente matriculado en una licenciatura con honores',enrolled,true],
+    ['First aid certification required',{...aid,organization:'Example University (formerly Example College)'},true],
+    ['First aid certification required',{...aid,title:'Formerly held first aid certification'},false],
+    ['First aid certification required',{...aid,title:'First aid certification expired'},false],
+    ['First aid certification required',{...aid,title:'First aid certification revoked'},false],
+    ['First aid certification required',{...aid,title:'First aid certification inactive'},false],
+    ['First aid certification required',{...aid,credentialEvidence:'The certificate is invalid'},false],
+    ['Current first aid certification required',{...aid,organization:'Current Red Cross'},false],
+    ['First aid certification required',{...aid,title:'First aid workshop',organization:'Red Cross Certification'},false],
+    ['First aid certification from Red Cross required',aid,true],
+    ['BSc Software Engineering from Example University required',{title:'BSc Software Engineering',organization:'Example University'},true],
+    ['BSc Software Engineering from Example University required',{title:'BSc Software Engineering',organization:'Different University'},false],
+    ['First aid certification from required',{...aid,organization:'Required'},false],
+    ['First aid certification issued by the Red Cross is required for this role',aid,true],
+    ['First aid certification from Red Cross required',{...aid,organization:'Other Red Cross Training'},false],
+    ['First aid certification from Red Cross required',{...aid,organization:''},false],
+    ['First aid certification from Red Cross required',{...aid,title:'First aid certification from Red Cross',organization:''},false],
+    ['First aid certification from Red Cross required',{...aid,title:'Payroll certification',organization:'Red Cross First Aid'},false],
+    ['First aid certification from Red Cross required',{...aid,educationStatus:'unknown'},false],
+    ['Current first aid certification from Red Cross required',{...aid,title:'Current first aid certification'},true],
+    ['Current first aid certification from Red Cross required',aid,false],
+    ['First aid or payroll certification from Red Cross required',{...aid,organization:''},false],
+    ['First aid certification from Red Cross or Blue Cross required',aid,false],
+    ['First aid certification from Red Cross with completed coursework',aid,false],
+    ['Certificación en primeros auxilios emitida por la Cruz Roja requerida',spanish,true],
+    ['Certificación en primeros auxilios otorgada por la Cruz Roja obligatoria',{...spanish,organization:'Otra escuela'},false],
+    ['Certificación en primeros auxilios expedida por la Cruz Roja requerida',spanish,true],
+    ['Certificación en manejo de proyectos requerida',{title:'Certificado en manejo de proyectos'},true],
+  ]){
+    await t.test(posting+' ← '+JSON.stringify(fields),()=>{
+      const fact={id:'cv1',group:'education',educationStatus:'completed',organization:'',credentialEvidence:'',...fields};
+      fact.text=[fact.title,fact.organization,fact.credentialEvidence].join(' — ');
+      assert.equal(supports(J.credentialPolicy(posting),[fact],{cv1:'supporting'}),expected);
+    });
+  }
+});

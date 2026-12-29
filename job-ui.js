@@ -163,7 +163,7 @@ function jobAnalyze(){
     const summary=[row.title||row.text,row.organization,period,row.date?'Date: '+row.date:'',row.status&&row.status!=='unknown'?row.status:''].filter(Boolean);
     const label=group+': '+summary.join(' — ');
     const text=group+': '+[row.title||row.text,row.organization,period,row.date?'Date: '+row.date:'',row.evidence,row.status&&row.status!=='unknown'?row.status:''].filter(Boolean).join(' — ');
-    facts.push({id:row.id,group,educationStatus:group==='education'?row.status:'',title:row.title,text,label:label+' ['+row.id+']'});
+    facts.push({id:row.id,group,educationStatus:group==='education'?row.status:'',title:row.title,organization:row.organization||'',credentialEvidence:row.evidence||'',text,label:label+' ['+row.id+']'});
   }
   const rows=JobModel.parsePosting(posting).map(jobNewRow);
   if(jobReviewState&&!confirm('Replace the previous unsaved job review? Its assessments will be discarded.'))return;
@@ -212,6 +212,9 @@ function jobAllowsStudy(row){
 function jobCredentialIssue(row,facts,policy){
   if(row.status!=='documented'||!policy.credential||jobCredentialSupported(policy,facts,row.evidenceRoles))return '';
   if(policy.ambiguous)return 'This evidence cannot confirm a completed credential or all conditions in this combined or ambiguous requirement. Choose partial evidence or ask the employer to clarify each condition.';
+  if(policy.groups.some(routes=>routes.some(route=>route.issuer))){
+    return 'The selected evidence cannot confirm this credential and its required issuer. Check the qualification title, status and organization, or choose partial evidence or clarification.';
+  }
   return 'In-progress study alone cannot confirm a completed credential or current license. Unspecified study cannot confirm it either. Select the relevant credential with the required status, or choose partial evidence or clarification.';
 }
 function jobReport(){
@@ -241,7 +244,7 @@ function jobReport(){
     const eligibility=['work-authorization','credential','availability'].includes(r.kind)||JobModel.classifyKind(r.sourceSpan)==='work-authorization';
     const action=r.action==='auto'&&eligibility&&['confirm','missing','partial','unreviewed'].includes(r.status)?'Check the exact condition with the employer; do not assume eligibility.':r.action==='auto'?automatic:jobActions[r.action];
     const studyWarning=credential.credential&&facts.some(f=>f.group==='education'&&f.educationStatus!=='completed')?'Selected education includes in-progress or unspecified study; this does not establish a completed credential.':'';
-    const limitWarning=facts.some(f=>JobModel.limitingEvidence(f.text))?'Selected evidence may contain limiting or conflicting wording; check it before treating it as support.':'';
+    const limitWarning=facts.some(f=>JobModel.limitingEvidence(f.group==='education'?[f.title,f.credentialEvidence].filter(Boolean).join(' — '):f.text))?'Selected evidence may contain limiting or conflicting wording; check it before treating it as support.':'';
     const roleWarning=facts.some(f=>r.evidenceRoles[f.id]==='limiting')?'You marked an entry as limiting; check for conflicting evidence before treating the requirement as supported.':'';
     const durationWarning=JobModel.mentionsDuration(r.sourceSpan)?'Dates alone do not verify how long you used a particular skill. Check the actual experience.':'';
     lines.push('Requirement: '+r.sourceSpan,'Source offsets (UTF-16): '+r.start+'–'+r.end,'Priority: '+jobPriorities[r.designation],'Requirement type: '+jobKinds[r.kind],'Your assessment: '+jobStatuses[r.status],'Uncertainty: '+uncertainty,...(studyWarning?[studyWarning]:[]),...(limitWarning?[limitWarning]:[]),...(roleWarning?[roleWarning]:[]),...(durationWarning?[durationWarning]:[]),...(r.status!=='unreviewed'&&r.note.trim()?['Your explanation: '+r.note.trim()]:[]),...facts.map(f=>'Selected CV evidence ['+f.id+']: '+f.text+' (Role: '+(r.evidenceRoles[f.id]||'unclassified')+')'),'Next action: '+action,'');
