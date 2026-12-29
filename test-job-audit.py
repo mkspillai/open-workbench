@@ -996,4 +996,60 @@ class JobReviewAudit(unittest.TestCase):
         self.assertIn('reset',self.review.locator('#job-status').inner_text())
         self.assert_export_matches('Immediate CV or evidence improvements')
 
+    def v4_check_credential(self,posting,allowed):
+        self.review_text(posting)
+        row=self.row()
+        self.assertEqual(row.get_by_label('Requirement type (check suggestion)').input_value(),'credential')
+        row.get_by_label('Confirmed CV evidence').select_option('cv3')
+        row.get_by_label('Role of selected entry 1').select_option('supporting')
+        row.get_by_label('Your assessment').select_option('documented')
+        row.get_by_label('Next action').select_option('clarify')
+        row.get_by_label('Development plan choice').select_option('include')
+        if allowed:
+            self.assert_export_matches('Demonstrated evidence')
+            self.review.get_by_role('button',name='Show development plan').click()
+            self.assertFalse(self.review.locator('#job-error').inner_text())
+            self.assertIn('Clarify existing experience',self.review.locator('#job-plan').inner_text())
+        else:
+            self.assert_blocked('cannot confirm')
+
+    def test_v4_applicant_software_certification_blocks_unfinished_study(self):
+        self.v4_check_credential('Must be a certified software tester.',False)
+
+    def test_v4_prefixed_enrollment_does_not_satisfy_other_credentials(self):
+        self.use_in_progress_math()
+        self.v4_check_credential('Must be currently enrolled in a degree program.',True)
+        self.v4_check_credential('Must be currently enrolled in a degree program and hold a current state license.',False)
+        self.v4_check_credential('Must hold a completed mathematics degree.',False)
+
+    def test_v4_certification_completion_and_currency(self):
+        scenarios=[
+            ('Current bookkeeping certification','completed','Completed bookkeeping certification required.',True),
+            ('Current bookkeeping certification','completed','Current bookkeeping certification required.',True),
+            ('Current bookkeeping certification','completed','Current advanced bookkeeping certification required.',False),
+            ('Current first aid certification','completed','Current bookkeeping certification required.',False),
+            ('Current bookkeeping certification and unrelated training','in-progress','Current bookkeeping certification required.',False),
+            ('Current bookkeeping certification expired','completed','Current bookkeeping certification required.',False),
+            ('Bookkeeping certification (not current)','completed','Current bookkeeping certification required.',False),
+            ('Bookkeeping certification','completed','Current bookkeeping certification required.',False),
+            ('Bookkeeping certification','completed','Completed bookkeeping certification required.',True),
+            ('Current bookkeeping certification','completed','Completed mathematics degree required.',False),
+            ('Current first aid certification','completed','Current bookkeeping certification or current first aid certification.',True),
+            ('Certified software tester','completed','Must be a certified software tester.',True),
+            ('Current bookkeeping certification (no longer valid)','completed','Current bookkeeping certification required.',False),
+        ]
+        for title,status,posting,allowed in scenarios:
+            # An issuer's name must not be interpreted as a currency claim.
+            issuer='Current Training Institute' if title=='Bookkeeping certification' else ''
+            with self.subTest(title=title,status=status,posting=posting):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Status',exact=True).select_option(status)
+                edu.get_by_label('Organization (optional)').fill(issuer)
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+
 if __name__=='__main__': unittest.main()

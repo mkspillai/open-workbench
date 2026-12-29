@@ -41,7 +41,7 @@ const JobModel=(()=>{
   function classifyExplicit(s){
     const x=fold(s);
     if(/^(?:(?:the )?(?:applicants?|candidates?)|you)\s+must\s+(?:have|be|hold|possess)\b/.test(x))return 'required';
-    if(/^(?:must (?:have|be|hold|possess)|required:|mandatory:|essential:|debe (?:tener|contar|poseer|ser)|obligatorio:|indispensable:)\b/.test(x)||/^(?:required|mandatory|essential|obligatorio|indispensable)\s*:/.test(x))return 'required';
+    if(/^(?:must (?:have|be|hold|possess)|required:|mandatory:|essential:|debe (?:tener|contar|poseer|ser|estar)|obligatorio:|indispensable:)\b/.test(x)||/^(?:required|mandatory|essential|obligatorio|indispensable)\s*:/.test(x))return 'required';
     if(/^(?:preferably|preferred:|nice[- ]to[- ]have:|desirable:|preferiblemente|deseable:|se valorara)\b/.test(x)||/^(?:preferred|nice[- ]to[- ]have|desirable|deseable)\s*:/.test(x))return 'preferred';
     return null;
   }
@@ -68,7 +68,7 @@ const JobModel=(()=>{
     const personal=/\b(?:(?:hold|possess|obtain|renew|tener|poseer|contar con)\b|(?:current|active|valid|professional|occupational|state|operator|personal|profesional)\s+licen[cs]es?\b|licencias?\s+(?:profesional|vigente|estatal)\b|licen[cs]es?\s+to\s+(?:practi[cs]e|operate)\b|licencias?\s+para\s+ejercer\b)/;
     const software=/\b(?:software|saas|application portfolio|aplicaciones|informatic[oa]s?)\b/;
     const duties=/\b(?:manag\w*|audit\w*|inventory|inventario|usage|compliance|administr\w*|gestion\w*|control\w*)\b/;
-    let text=clause.replace(/\bcertified software\b/g,' ');
+    let text=clause.replace(/\bcertified software(?:\s+(?:assets?|applications?|products?|packages?|systems?|tools?))?(?=\s*(?:[.!?]|$))/g,' ');
     // Software context and a duty must describe the object, not an applicant's
     // separate obligation to hold a license.
     if(!personal.test(text)){
@@ -85,14 +85,23 @@ const JobModel=(()=>{
   const additiveAttachment=/^(?:together with|along with|alongside|while|junto con|mientras)$/;
   const mandatoryBoundary=/(\s*(?:[;,!?]|&)\s*|\.\s+|\s+(?:but|however|pero|sin embargo|and|as well as|y|plus|ademas de|ademas)\s+)/;
   const additiveBoundary=/^(?:and|as well as|y|plus|ademas(?: de)?|&|;)$/;
+  const mandatoryLabel=/^(?:required|mandatory|essential|obligatorio|indispensable)\s*:\s*/;
+  const enrollmentPrefix=/^(?:(?:(?:(?:the )?(?:applicants?|candidates?)|you)\s+)?must (?:be|have)\s+|debe (?:estar|tener)\s+)/;
+  const certificationContextWords=new Set('must have hold possess completed earned obtain current valid active professional personal applicant applicants candidate candidates you needed necessary mandatory essential require obtain requires must-have debe tener poseer completado completada obtenido obtenida vigente activo activa valido valida profesional obligatorio obligatoria requerido requerida requiere indispensable quien'.split(' '));
+  // Compare named certification terms with the confirmed credential title.
+  function certificationSubject(s){
+    return (fold(s).match(/[\p{L}\p{N}]+/gu)||[]).filter(token=>
+      !commonWords.has(token)&&!certificationContextWords.has(token)&&!certificationTerms.test(token))
+      .map(token=>token==='tecnica'?'tecnico':token);
+  }
   function credentialBranch(source){
-    const parts=source.split(attachmentBoundary);
+    const parts=source.replace(mandatoryLabel,'').split(attachmentBoundary);
     const start=parts.findIndex((part,i)=>i%2===0&&part.trim());
     const head=start<0?'':parts[start].trim();
     const primary=credentialText(head);
     const mentions=credentialTerms.test(primary);
     const excluded=part=>rejectedEnrollment.test(part)||negatedRequirement(part);
-    const enrolled=enrollmentTerms.test(head);
+    const enrolled=enrollmentTerms.test(head.replace(enrollmentPrefix,''));
     let attachedCredential=false,attachedCondition=false;
     for(let i=start+2;start>=0&&i<parts.length;i+=2){
       const qualifier=parts[i].trim(),connector=parts[i-1].trim();
@@ -109,16 +118,17 @@ const JobModel=(()=>{
     if(!excluded(head)){
       if(enrolled)option='enrollment';
       else if(licenseTerms.test(primary))option='current-license';
-      else if(mentions)option=currencyTerms.test(primary)&&certificationTerms.test(primary)?'current-certification':'completed';
+      else if(mentions)option=certificationTerms.test(primary)?(currencyTerms.test(primary)?'current-certification':'completed-certification'):'completed';
     }
     // A clear second obligation must not disappear merely because its
     // attachment was not a grammar we can treat as a mandatory/alternative route.
-    const enrollmentDetails=enrolled?primary.replace(enrollmentTerms,''):'';
+    const enrollmentDetails=enrolled?primary.replace(enrollmentPrefix,'').replace(enrollmentTerms,''):'';
     const mixedEnrollment=enrolled&&(licenseTerms.test(enrollmentDetails)||
       (mentions&&(embeddedObligation.test(enrollmentDetails)||
         (certificationTerms.test(enrollmentDetails)&&currencyTerms.test(enrollmentDetails)))));
     return {
       option,
+      subject:option.endsWith('-certification')?certificationSubject(primary):[],
       mentionsCredential:mentions||attachedCredential||enrolled,
       ambiguous:ambiguous||mixedEnrollment,
       excluded:excluded(head),
@@ -131,25 +141,31 @@ const JobModel=(()=>{
     // Evaluate known mandatory clauses independently. Subject names in an
     // alternative do not establish separate qualification routes.
     const clauses=normalized.split(mandatoryBoundary);
-    const groups=[];
+    const groups=[],certifications=[];
     let mentionsCredential=false,ambiguous=false,unsupportedCondition=false;
     for(let i=0;i<clauses.length;i+=2){
       const clause=clauses[i].trim();
       if(!clause)continue;
       const joined=i>0&&additiveBoundary.test(clauses[i-1].trim());
       const branches=clause.split(alternatives);
-      const options=[];
+      const options=[],certRoutes=[];
       for(const part of branches){
         const branch=credentialBranch(part);
         mentionsCredential ||= branch.mentionsCredential;
         ambiguous ||= branch.ambiguous;
-        if(branch.option)options.push(branch.option);
+        if(branch.option){
+          options.push(branch.option);
+          if(branch.option.endsWith('-certification'))certRoutes.push({option:branch.option,subject:branch.subject});
+        }
         else if(branches.length===1&&(branch.unsupported||(joined&&!branch.excluded)))unsupportedCondition=true;
       }
-      if(options.length)groups.push([...new Set(options)]);
+      if(options.length){
+        groups.push([...new Set(options)]);
+        certifications.push(certRoutes);
+      }
     }
     if(!mentionsCredential&&!reviewedAsCredential)return {credential:false,groups:[],ambiguous:false};
-    return {credential:true,groups,ambiguous:ambiguous||unsupportedCondition||(!mentionsCredential&&!groups.length)};
+    return {credential:true,groups,certifications,ambiguous:ambiguous||unsupportedCondition||(!mentionsCredential&&!groups.length)};
   }
   function requiresCompletedCredential(s,reviewedAsCredential=false){
     const {groups,ambiguous}=credentialPolicy(s,reviewedAsCredential);
@@ -157,10 +173,12 @@ const JobModel=(()=>{
   }
   function credentialEvidenceKind(s){
     const text=credentialText(fold(s));
-    const current=currencyTerms.test(text)&&!limitingEvidence(text)&&!endedCredential.test(text);
+    const notCurrent=/\b(?:(?:not|non|no longer)[ -]+(?:current|active|valid)|no\s+(?:vigente|activ[oa]|valid[oa]))\b/;
+    const current=currencyTerms.test(text)&&!notCurrent.test(text)&&!limitingEvidence(text)&&!endedCredential.test(text);
     if(licenseTerms.test(text))return current?'current-license':null;
-    if(certificationTerms.test(text)&&currencyTerms.test(text))return current?'current-certification':null;
-    return endedCredential.test(text)||limitingEvidence(text)?null:'completed';
+    if(endedCredential.test(text)||limitingEvidence(text))return null;
+    if(certificationTerms.test(text))return current?'current-certification':'completed-certification';
+    return 'completed';
   }
   function limitingEvidence(s){
     if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded evidence text.');
@@ -235,6 +253,6 @@ const JobModel=(()=>{
     }
     return criteria;
   }
-  return Object.freeze({parsePosting,sharedTerms,equivalentTerms,requirementNotes,credentialPolicy,credentialEvidenceKind,requiresCompletedCredential,limitingEvidence,mentionsDuration,classifyKind:kind,maxPosting,maxCriteria});
+  return Object.freeze({parsePosting,sharedTerms,equivalentTerms,requirementNotes,credentialPolicy,credentialEvidenceKind,certificationSubject,requiresCompletedCredential,limitingEvidence,mentionsDuration,classifyKind:kind,maxPosting,maxCriteria});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=JobModel;

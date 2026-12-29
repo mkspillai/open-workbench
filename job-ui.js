@@ -163,7 +163,7 @@ function jobAnalyze(){
     const summary=[row.title||row.text,row.organization,period,row.date?'Date: '+row.date:'',row.status&&row.status!=='unknown'?row.status:''].filter(Boolean);
     const label=group+': '+summary.join(' — ');
     const text=group+': '+[row.title||row.text,row.organization,period,row.date?'Date: '+row.date:'',row.evidence,row.status&&row.status!=='unknown'?row.status:''].filter(Boolean).join(' — ');
-    facts.push({id:row.id,group,educationStatus:group==='education'?row.status:'',text,label:label+' ['+row.id+']'});
+    facts.push({id:row.id,group,educationStatus:group==='education'?row.status:'',title:row.title,text,label:label+' ['+row.id+']'});
   }
   const rows=JobModel.parsePosting(posting).map(jobNewRow);
   if(jobReviewState&&!confirm('Replace the previous unsaved job review? Its assessments will be discarded.'))return;
@@ -201,7 +201,15 @@ function jobCredentialSupported(policy,facts,roles){
   const assigned=new Map();
   function match(group,seen){
     for(const [i,kind] of available.entries()){
-      if(seen.has(i)||!policy.groups[group].includes(kind))continue;
+      if(seen.has(i))continue;
+      const options=policy.groups[group];
+      const matches=options.includes(kind)&&!kind?.endsWith('-certification');
+      // Current certification implies completion, never the reverse.
+      const certMatches=kind?.endsWith('-certification')&&policy.certifications[group].some(({option,subject})=>
+        (option==='completed-certification'||(kind==='current-certification'&&
+          JobModel.credentialEvidenceKind(evidence[i].title)==='current-certification'))&&
+        subject.every(term=>JobModel.certificationSubject(evidence[i].title).includes(term)));
+      if(!matches&&!certMatches)continue;
       seen.add(i);
       if(!assigned.has(i)||match(assigned.get(i),seen)){assigned.set(i,group);return true;}
     }
@@ -215,7 +223,7 @@ function jobAllowsStudy(row){
 function jobCredentialIssue(row,facts,policy){
   if(row.status!=='documented'||!policy.credential||jobCredentialSupported(policy,facts,row.evidenceRoles))return '';
   if(policy.ambiguous)return 'This evidence cannot confirm a completed credential or all conditions in this combined or ambiguous requirement. Choose partial evidence or ask the employer to clarify each condition.';
-  return 'In-progress study alone cannot confirm a completed credential or current license. Unspecified study cannot confirm it either. Confirm separate supporting evidence for each condition, or choose partial evidence or clarification.';
+  return 'In-progress study alone cannot confirm a completed credential or current license. Unspecified study cannot confirm it either. Select the relevant credential with the required status, or choose partial evidence or clarification.';
 }
 function jobReport(){
   if(!jobRevalidateCourse()){

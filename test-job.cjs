@@ -199,3 +199,40 @@ test('professional qualification vocabulary is Unicode-aware and clause scoped',
   assert.equal(J.requiresCompletedCredential('Completed diploma or currently enrolled in a mathematics program is accepted.'),false);
   assert.equal(J.requiresCompletedCredential('Completed diploma or ongoing study is not allowed.'),true);
 });
+
+test('V4 classifies applicant software credentials without promoting software objects',()=>{
+  for(const source of ['Must be a certified software tester.','Candidates must be certified software engineers.']){
+    assert.equal(J.parsePosting(source)[0].kind,'credential',source);
+    assert.equal(J.requiresCompletedCredential(source),true,source);
+  }
+  for(const source of ['Experience with certified software.','Experience with certified software products.',
+    'Experience managing a license inventory for software assets.']){
+    assert.equal(J.classifyKind(source),'experience-or-skill',source);
+  }
+});
+
+test('V4 recognizes mandatory enrollment prefixes without dropping other conditions',()=>{
+  for(const source of ['Must be currently enrolled in a degree program.',
+    'Candidates must be currently enrolled in a degree program.',
+    'You must have current enrollment in a degree program.',
+    'Required: currently enrolled in a degree program.',
+    'Debe estar actualmente matriculado en una licenciatura.']){
+    const row=J.parsePosting(source)[0];
+    assert.equal(row.designation,'required',source);
+    assert.equal(row.kind,'credential',source);
+    assert.equal(J.requiresCompletedCredential(source),false,source);
+  }
+  for(const source of ['Must be currently enrolled in a degree program and hold a current state license.',
+    'Must hold a completed degree.','Must be currently enrolled with a completed diploma.']){
+    assert.equal(J.requiresCompletedCredential(source),true,source);
+  }
+});
+
+test('V4 preserves mandatory wording in non-enrollment clauses',()=>{
+  assert.equal(J.credentialPolicy('Must be available and hold a current state license.').ambiguous,true);
+});
+
+test('V4 retains the frozen Spanish certification title correspondence',()=>{
+  assert.deepEqual(J.certificationSubject('Certificación técnica de automatización completada.'),
+    J.certificationSubject('Certificado técnico de automatización'));
+});
