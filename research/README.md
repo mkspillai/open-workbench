@@ -1,6 +1,12 @@
 # M03-R: Synthetic CV benchmark input
 
-Canonical scope and benchmark protocol: [issue #16](https://github.com/mkspillai/open-workbench/issues/16). This branch contains research-only files and is based on integrated PR #9 commit 274c6860da0c3d55e0cba15f97fac26bb8b22db5. It does not change application code.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:60299b734e04d6592c14200b71d1bac132e4f6a16e2d581d097c2babf662920b -->
+
+Canonical scope and benchmark protocol: [issue #16](https://github.com/mkspillai/open-workbench/issues/16). The frozen research input was developed on a separate branch and is now included in the cumulative candidate.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Dataset
 
@@ -10,26 +16,55 @@ Run the standalone validator (Node.js, no dependencies):
 
     node --test research/validate-cv-fixtures.cjs
 
-The fixture was validated directly in a JavaScript execution environment before and after committing. The Node test file is provided for subsequent local/CI runs; no Node execution or PDF test has been performed yet.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:638425f30e1f98d2e25cafd2d143a3a32ee6668ebffa21fc0daae5ec8503d82b -->
+
+The validators also run alongside the model tests in CI. Use the actual export and evidence replay suites for browser behavior.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Ground truth and evaluation
 
 Fixture facts are the oracle, independent of future renderer output. `truthConstraints` and `workAuthorization` are test metadata, not resume text. Do not expose them as CV content automatically. `target` may be used for recommendations, never a claimed previous job title. Identity portfolio/location preference are optional facts; location preference must not be confused with physical location or work authorization. Education status "in-progress" must not be rendered as a completed qualification.
 
-For each template, export every present approved identity, employment, education, project and skill fact, with consistent dates and correct field associations. Maintain the reverse chronological order of employment; project entries follow the fixture ordering. Empty sections can be omitted. All three variants must retain the same evidence; only emphasis/order may vary. Expected section order:
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:6b618b59da50409d8fcb343412623b25344cf813e2433ef5c6df42a244f1159c -->
+
+For each template, the benchmark checks that the export preserves every approved fact and its record association. The fictional work records start in reverse chronological order; the app preserves the reviewed order rather than silently reordering entries. Empty sections can be omitted. All three layouts retain the same evidence and differ in section emphasis and order:
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - A chronological: identity, experience, projects, education, skills.
 - B early-career: identity, education, projects, skills, experience.
 - C hybrid/transition: identity, skills, projects, experience, education.
 
-Within each role, project or education group, title, organization, dates and evidence must remain associated with the right record. An extractor returning all text but interleaving elements from separate roles fails. The exact group heading text and localized date rendering will be locked before actual benchmark runs; compare normalized whitespace and canonical Unicode, not accent-stripped tokens. Check both field recovery and order in actual PDF outputs. Do not count the fixture validator as an export or ATS result.
+<!-- coderabbit-ai-generated:v1 -->
 
-Use negative controls (image-only PDF and intentionally interleaved ordering) to confirm the local checker detects those failures, and render actual pages to inspect clipping and legibility. P30 is designed for long content and multi-page stress; actual page count remains to be verified. Use source-specific employer file instructions first; do not claim commercial ATS certification. DOCX is conditional, not implemented by this checkpoint.
+<!-- coderabbit-ai-generated-section:v1:9d07cffdb53415d53ef32620613770ff1c01c741d63a9421311415593157938a -->
 
-## Status
+Within each role, project or education group, title, organization, dates and evidence must remain associated with the right record. The benchmark compares the complete extracted text in order with its localized expected output, normalizing whitespace and Unicode without removing accents. The fixture validator is not an export or ATS result.
 
-- 30 ground-truth profiles created and remote contents verified.
-- 701 direct JavaScript assertions passed against persisted data (191 distinct stable field IDs; structure, chronology, privacy and edge-case coverage).
-- 0 actual template PDF outputs; 0 extraction results. No applicant data or commercial ATS access.
-- M06 fictional job-pair labels and matcher tests still pending.
-- M04 privacy gate remains mandatory before implementing sensitive CV workflow.
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fcd91a1446f7a55a17d3d1144c9f0b0628ae88539d735a72c73ef24463331856 -->
+
+The export suite uses image-only and intentionally reordered PDFs as negative controls. It also exercises the long P30 profile across multiple pages. Native visual clipping and reading order still require manual checks. Follow the employer’s file instructions; the fixture test does not certify commercial ATS compatibility. DOCX remains unimplemented.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:6baf8ab796d157212a585625eebe969fa080ae35a81f7c4c1ae9c3744ee9845e -->
+
+## Cumulative candidate status
+
+- The fixture set remains fictional and unchanged. The [CV validator](validate-cv-fixtures.cjs) checks 30 profiles; the [job-pair validator](validate-job-pairs.cjs) checks 30 postings, 91 traceable criteria and 107 evidence references.
+- The automated Chromium benchmark exercises 30 profiles across three templates (90 local text and print-to-PDF cases). It checks selected fields, complete normalized reading order and page bounds, with image-only and reordered-text negative controls. This does not validate an individual's saved file, a native browser print dialog or a commercial screening system.
+- The browser evidence replay checks traceability, all fixture-selected decisions and designated suggestion controls. It supplies the expected user decisions; it does not measure automatic qualification assessment. Separate regression tests attempt unsupported claims and check that the report, download and plan reject them consistently.
+- Human privacy, accessibility and usability review, consented fictional-data pilots, and delivery checks are still required. Career pathways and opportunity discovery remain a future phase.
+
+<!-- /coderabbit-ai-generated:v1 -->

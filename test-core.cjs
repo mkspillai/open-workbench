@@ -23,6 +23,11 @@ test('untrusted backup prototype keys do not modify prototypes or survive valida
   assert.equal(validated.records[0].title,'Role');
   assert.equal(W.hasUnknownTrackerFields(raw),true);
 });
+test('tracker IDs remain opaque and exact through a backup round trip',()=>{
+  const records=['a\rb','a\nb',' a ','a'].map(id=>({...r,id}));
+  assert.deepEqual(W.validate(JSON.parse(W.backupJSON({version:1,records}))).records,records);
+  assert.throws(()=>W.backupJSON({version:1,records:[{...r,id:' \r\n '}]}),/Invalid id/);
+});
 test('unknown tracker fields are detectable without rejecting known version 1 records',()=>{
   assert.equal(W.hasUnknownTrackerFields({version:1,records:[r]}),false);
   assert.equal(W.hasUnknownTrackerFields({version:1,records:[{...r,legacyExtra:'retain'}]}),true);

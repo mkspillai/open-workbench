@@ -64,7 +64,17 @@ python3 test-guided-browser.py
 python3 test-cv-browser.py
 ```
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c750dfab6ac22b1fa9c102a96378ee7a2f0d5d95d808a86a36b1536cb9dad881 -->
+
 Tracker saving requires explicit unencrypted-storage consent for the current tab and resets on reload. Existing records remain readable and exportable without enabling saving; a confirmed restore also enables saving for that tab. Disabling saving does not delete stored records. Tracker records containing fields this version does not recognize are protected from normal writes. Export the readable original before explicitly replacing it with a compatible backup. Some corrupt, oversized or malformed originals cannot be exported by the app; preserve the original browser data. Tracker notes remain unencrypted and can contain whatever a user enters.
+
+Backup import requires valid UTF-8 JSON and validates the full structure before requesting replacement. Legacy IDs are preserved exactly through tracker edit and delete controls, including IDs containing nested punctuation or internal line breaks. Invalid backups leave existing records and the saving preference unchanged.
+
+CI runs the full Chromium suite plus representative Firefox and WebKit workflows on separate jobs. Static checks enforce the expected CSP directives and generated script hashes, including rejecting unexpected script/style element directives. The generated HTML is reproducible. Hosted response security, native PDF and screen-reader checks remain separate release requirements.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 See the [threat model](docs/open-workbench-threat-model.md) and [independent review checklist](docs/open-workbench-independent-review-checklist.md) for data flows, known limitations and outstanding manual checks. The [screening registry](docs/screening-research-registry.md), [learning catalog](docs/verified-learning-resource-catalog.md) and [future pathways proposal](docs/career-pathways-architecture.md) record source dates, current unknowns and maintenance responsibilities.
 

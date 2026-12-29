@@ -137,7 +137,7 @@ function cvGuideAction(verb,arg){
     }
     if(verb==='cv-guide-paste'){g.stage='paste';}
     else if(verb==='cv-guide-header'){cvReviewed=false;g.stage='header';g.index=0;}
-    else if(verb==='cv-guide-edit-header'){g.stage='header';g.index=0;}
+    else if(verb==='cv-guide-edit-header'){cvReviewed=false;g.stage='header';g.index=0;}
     else if(verb==='cv-guide-hub'){g.stage='hub';cvReviewed=false;}
     else if(verb==='cv-guide-load'){
       const source=$('#private-profile').value,lines=CVModel.candidateLines(source);
@@ -175,7 +175,7 @@ function cvGuideAction(verb,arg){
         const row=cvGuideNewRow(g.category);if(g.category==='skills')row.text=value;else row.title=value;
         cvGuideValidateRow(g.category,row);row.confirmed=true;cvDraft[g.category].push(row);
       }
-      c.used=true;cvReviewed=false;jobInvalidate();
+      c.used=true;cvReviewed=false;
       if(g.candidateIndex+1<g.candidates.length){g.candidateIndex++;g.stage='paste-line';}else cvGuideAfterPaste(g);
     }else if(verb==='cv-guide-next'){
       if(g.stage==='header'){if(g.index+1<cvGuideHeader.length)g.index++;else g.stage='header-review';}
@@ -199,13 +199,13 @@ function cvGuideAction(verb,arg){
       const found=cvFind(arg);if(!found)return;g.recordId=arg;g.group=found.group;g.index=0;g.stage='record';cvReviewed=false;
     }else if(verb==='cv-guide-remove'){
       const found=cvFind(arg);if(!found)return;if(!confirm('Remove this CV entry?'))return;
-      const list=cvDraft[found.group];list.splice(list.indexOf(found.row),1);cvReviewed=false;jobInvalidate();
+      const list=cvDraft[found.group];list.splice(list.indexOf(found.row),1);cvReviewed=false;
     }else if(verb==='cv-guide-confirm-record'){
       const found=cvFind(g.recordId);if(!found)return;const {group,row}=found;
       const evidence=['experience','projects'].includes(group)?cvGuideStatement(row):'';
       cvGuideValidateRow(group,{...row,...(['experience','projects'].includes(group)?{evidence}:{})});
       if(['experience','projects'].includes(group)){row.evidence=evidence;row.methodText='';row.outcomeText='';}
-      row.confirmed=true;cvReviewed=false;g.stage='hub';jobInvalidate();
+      row.confirmed=true;cvReviewed=false;g.stage='hub';
     }else if(verb==='cv-guide-preview'){
       CVModel.compileCV(cvDraft,cvVariant);cvStep=3;cvReviewed=false;g.stage='preview';
     }else return;
