@@ -436,3 +436,52 @@ test('revised V7 keeps degree subject and acronym evidence separate',async t=>{
   assert.equal(J.classifyKind('Experience using MS Project for scheduling.'),'experience-or-skill');
   assert.equal(J.classifyKind('Experience with BA tools.'),'experience-or-skill');
 });
+
+test('V8 Spanish mandatory possession frame and credential evidence',async t=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const ui=fs.readFileSync(require.resolve('./job-ui.js'),'utf8');
+  const matches=vm.runInNewContext('('+ui.slice(ui.indexOf('function jobCredentialSupported('),ui.indexOf('function jobAllowsStudy(')).trim()+')',{JobModel:J});
+  const cert='Certificado en primeros auxilios';
+  const license='Licencia de conducir vigente';
+  const base='Debe contar con certificación en primeros auxilios.';
+  for(const [posting,titles,expected,status='completed'] of [
+    [base,[cert],true],
+    ['Deben contar con certificaciones en primeros auxilios.',[cert],true],
+    ['Deberá contar con certificación en primeros auxilios.',[cert],true],
+    ['Las personas candidatas deberán contar con certificación en primeros auxilios.',[cert],true],
+    ['El candidato debe contar con certificación en primeros auxilios.',[cert],true],
+    ['Obligatorio: debe contar con certificación en primeros auxilios.',[cert],true],
+    ['Se debe contar con certificación en primeros auxilios.',[cert],true],
+    ['Debe tener certificación en primeros auxilios.',[cert],true],
+    ['Debe estar certificado en primeros auxilios.',[cert],true],
+    [base,['Certificado en contabilidad'],false],
+    [base,[cert],false,'in-progress'],
+    [base,['Curso breve en primeros auxilios'],false],
+    ['Debe contar con certificación vigente en primeros auxilios.',[cert],false],
+    ['Debe contar con certificación vigente en primeros auxilios.',[cert+' vigente'],true],
+    ['Debe contar con certificación vigente en primeros auxilios.',[cert+' vencido'],false],
+    ['Debe contar con certificación en primeros auxilios y licencia de conducir vigente.',[cert],false],
+    ['Debe contar con certificación en primeros auxilios y licencia de conducir vigente.',[cert,license],true],
+    ['Debe contar con disponibilidad y certificación en primeros auxilios.',[cert],false],
+    ['Debe contar con certificación en primeros auxilios con licencia de conducir vigente.',[cert,license],false],
+    ['Debe contar con certificación en primeros auxilios o estudios en curso aceptados.',['Grado en enfermería'],true,'in-progress'],
+    ['Debe contar con certificación en primeros auxilios o estudios en curso no se aceptan.',['Grado en enfermería'],false,'in-progress'],
+    ['No debe contar con certificación en primeros auxilios.',[cert],false],
+  ]){
+    await t.test(posting+' ← '+titles.join(' + ')+' ['+status+']',()=>{
+      const facts=titles.map((title,i)=>({id:'cv'+i,group:'education',educationStatus:status,title,text:title}));
+      const policy=J.credentialPolicy(posting);
+      assert.equal(policy.credential,true);
+      assert.equal(matches(policy,facts,Object.fromEntries(facts.map(f=>[f.id,'supporting']))),expected);
+    });
+  }
+  for(const prefix of ['Debe','Deben','Deberá','Las personas candidatas deberán','El candidato debe']){
+    await t.test(prefix+' marks an explicit mandatory posting without changing its source span',()=>{
+      const posting=prefix+' contar con certificación en primeros auxilios.';
+      const [row]=J.parsePosting(posting);
+      assert.equal(row.designation,'required');
+      assert.equal(row.sourceSpan,posting);
+      assert.equal(J.requiresCompletedCredential(posting),true);
+    });
+  }
+});

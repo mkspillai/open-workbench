@@ -38,8 +38,10 @@ const JobModel=(()=>{
     const a=tokens(requirement),b=tokens(evidence);
     return variants.filter(v=>(contains(a,v.short)&&contains(b,v.long))||(contains(a,v.long)&&contains(b,v.short))).map(v=>v.label);
   }
+  const spanishPossessionPrefix=/^(?:(?:se|la persona candidata|las personas candidatas|el candidato|los candidatos|la candidata|las candidatas)\s+)?deb(?:e|en|era|eran)\s+contar\s+con\s+/;
   function classifyExplicit(s){
     const x=fold(s);
+    if(spanishPossessionPrefix.test(x))return 'required';
     if(/^(?:(?:the )?(?:applicants?|candidates?)|you)\s+must\s+(?:have|be|hold|possess)\b/.test(x))return 'required';
     if(/^(?:must (?:have|be|hold|possess)|required:|mandatory:|essential:|debe (?:tener|contar|poseer|ser|estar)|obligatorio:|indispensable:)\b/.test(x)||/^(?:required|mandatory|essential|obligatorio|indispensable)\s*:/.test(x))return 'required';
     if(/^(?:preferably|preferred:|nice[- ]to[- ]have:|desirable:|preferiblemente|deseable:|se valorara)\b/.test(x)||/^(?:preferred|nice[- ]to[- ]have|desirable|deseable)\s*:/.test(x))return 'preferred';
@@ -70,7 +72,7 @@ const JobModel=(()=>{
   const otherCondition=/\b(?:experience|experienced|proficien\w*|fluen\w*|availability|right to work|work authori[sz]ation|must|mandatory|required|hold|manage\w*|audit\w*|experiencia|dominio|disponibilidad|obligatori[oa]|requerid[oa])\b/;
   const currencyTerms=/\b(?:current|active|valid|vigente|activ[oa]|valid[oa])\b/;
   const enrollmentTerms=/^(?:currently enrolled\b|currently studying\b|current (?:enrolment|enrollment)\b|ongoing (?:study|training|education)\b|(?:study|degree|diploma|training) in progress\b|estudios en curso\b|matriculacion vigente\b|actualmente matriculad[oa]\b)/;
-  const rejectedEnrollment=/\b(?:not (?:accepted|allowed|eligible)|unacceptable|no se acepta|no se admite|no (?:es )?admisible)\b/;
+  const rejectedEnrollment=/\b(?:not (?:accepted|allowed|eligible)|unacceptable|no se aceptan?|no se admiten?|no (?:es )?admisible)\b/;
   const alternatives=/\s+(?:and\/or|or|o|u)\s+/;
   function credentialText(clause){
     // Only erase terms in recognized software-object phrases. Unclear uses
@@ -127,7 +129,11 @@ const JobModel=(()=>{
       .map(token=>token==='tecnica'?'tecnico':token);
   }
   function credentialBranch(source){
-    const parts=source.replace(mandatoryLabel,'').split(attachmentBoundary);
+    const clause=source.replace(mandatoryLabel,'');
+    const possession=spanishPossessionPrefix.exec(clause);
+    // Only the leading "contar con" is framing. A later "con" can
+    // introduce a separate condition and must still be inspected.
+    const parts=(possession?clause.slice(possession[0].length):clause).split(attachmentBoundary);
     const start=parts.findIndex((part,i)=>i%2===0&&part.trim());
     const head=start<0?'':parts[start].trim();
     const primary=credentialText(head);
@@ -173,7 +179,7 @@ const JobModel=(()=>{
       ambiguous:ambiguous||mixedEnrollment||(option==='completed-credential'&&currencyTerms.test(primary))||Boolean(progress&&
         (currencyTerms.test(primary)||embeddedObligation.test(primary)||endedCredential.test(primary))),
       excluded:excluded(head),
-      unsupported:!option&&!excluded(head)&&otherCondition.test(head)
+      unsupported:!option&&!excluded(head)&&(Boolean(possession)||otherCondition.test(head))
     };
   }
   function credentialPolicy(s,reviewedAsCredential=false){

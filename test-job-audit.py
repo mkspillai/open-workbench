@@ -1143,4 +1143,37 @@ class JobReviewAudit(unittest.TestCase):
                     row.get_by_label('Next action').select_option('develop')
                     self.assert_blocked('short course cannot establish')
 
+    def test_v8_spanish_mandatory_possession_through_report(self):
+        cert='Certificado en primeros auxilios'
+        base='Debe contar con certificación en primeros auxilios.'
+        for posting,title,status,allowed in [
+            (base,cert,'completed',True),
+            ('Deben contar con certificaciones en primeros auxilios.',cert,'completed',True),
+            ('Las personas candidatas deberán contar con certificación en primeros auxilios.',cert,'completed',True),
+            (base,'Certificado en contabilidad','completed',False),
+            (base,cert,'in-progress',False),
+            (base,'Curso breve en primeros auxilios','completed',False),
+            ('Debe contar con certificación vigente en primeros auxilios.',cert,'completed',False),
+            ('Debe contar con certificación vigente en primeros auxilios.',cert+' vigente','completed',True),
+            ('Debe contar con certificación en primeros auxilios y licencia de conducir vigente.',cert,'completed',False),
+            ('Debe contar con certificación en primeros auxilios con licencia de conducir vigente.',cert,'completed',False),
+            ('Debe contar con certificación en primeros auxilios o estudios en curso aceptados.','Grado en enfermería','in-progress',True),
+            ('Debe contar con certificación en primeros auxilios o estudios en curso no se aceptan.','Grado en enfermería','in-progress',False),
+        ]:
+            with self.subTest(posting=posting,title=title,status=status):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Status',exact=True).select_option(status)
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+                if title.startswith('Curso breve'):
+                    row=self.row()
+                    row.get_by_label('Requirement type (check suggestion)').select_option('experience-or-skill')
+                    row.get_by_label('Your assessment').select_option('missing')
+                    row.get_by_label('Next action').select_option('develop')
+                    self.assert_blocked('short course cannot establish')
+
 if __name__=='__main__': unittest.main()
