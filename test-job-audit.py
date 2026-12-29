@@ -1176,4 +1176,60 @@ class JobReviewAudit(unittest.TestCase):
                     row.get_by_label('Next action').select_option('develop')
                     self.assert_blocked('short course cannot establish')
 
+    def test_v9_software_entitlements_and_learnable_duties(self):
+        for posting,blocked in [
+            ('Must hold a valid software license for AutoCAD.',True),
+            ('Debe contar con una licencia de software vigente para AutoCAD.',True),
+            ('Experience managing software license inventory.',False),
+            ('Gestionar un inventario de licencias de software.',False),
+        ]:
+            with self.subTest(posting=posting):
+                self.review_text(posting)
+                row=self.row()
+                kind=row.get_by_label('Requirement type (check suggestion)')
+                self.assertEqual(kind.input_value(),'credential' if blocked else 'experience-or-skill')
+                if blocked:
+                    kind.select_option('experience-or-skill')
+                row.get_by_label('Your assessment').select_option('missing')
+                row.get_by_label('Next action').select_option('develop')
+                self.review.locator('#job-gap').select_option(index=1)
+                self.review.locator('#job-topic').select_option('data')
+                self.review.locator('#job-gap-confirm').check()
+                self.review.get_by_role('button',name='Find free study').click()
+                if blocked:
+                    self.assertIn('short course cannot establish',self.review.locator('#job-error').inner_text())
+                    self.assertEqual(self.review.locator('[data-job-action="choose-course"]').count(),0)
+                    self.assert_blocked('short course cannot establish')
+                else:
+                    self.review.locator('[data-job-action="choose-course"]').first.click()
+                    self.assert_export_matches('Selected study')
+
+    def test_v9_priority_and_expiry_through_report(self):
+        en='Completed first aid certification'
+        es='Certificación en primeros auxilios'
+        for posting,title,allowed in [
+            (en+' (required).','First aid certificate',True),
+            (en+': required','First aid certificate',True),
+            (es+' (obligatoria).','Certificado en primeros auxilios',True),
+            (en+' (required on weekends).','First aid certificate',False),
+            (es+': obligatoria licencia de conducir vigente.','Certificado en primeros auxilios',False),
+            (en,'First aid certificate, not expired',True),
+            (es,'Certificación en primeros auxilios no vencida',True),
+            ('Current first aid certification','First aid certificate, not expired',False),
+            ('Certificación vigente en primeros auxilios','Certificación vigente en primeros auxilios no vencida',True),
+            (es,'Certificación en primeros auxilios vencida',False),
+            (es,'Certificación en primeros auxilios no vencida pero revocada',False),
+            ('Current first aid certification','Current first aid certificate, not expired but invalid',False),
+            ('Current first aid certification','Current first aid certificate, not currently valid',False),
+        ]:
+            with self.subTest(posting=posting,title=title):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Status',exact=True).select_option('completed')
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+
 if __name__=='__main__': unittest.main()

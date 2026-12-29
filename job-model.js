@@ -66,9 +66,15 @@ const JobModel=(()=>{
   const drivingLicense=/\b(?:(?:drivers?(?:['’]s?)?|driving)\s+licen[cs]es?|(?:licencias?|permisos?)\s+(?:de|para)\s+conducir)\b/;
   const certificationProgress=/^((?:[\p{L}\p{N}-]+\s+){0,7}(?:certifications?|certificates?|certificacion(?:es)?|certificados?))\s+(?:in progress|en curso|en progreso)\b/u;
   const softwareLicense=/\b(?:(?:software|saas)[ -]+licen[cs]es?|licencias? (?:de software|informaticas?)|licen[cs]es?\s+inventory\s+for\s+(?:software|saas)(?:\s+assets?)?|(?:audit\w*|manag\w*|track\w*)\s+licen[cs]es?\s+(?:usage|inventory|compliance)\s+(?:across|for|within)\s+(?:(?:an?|the)\s+)?(?:application portfolio|software assets?|saas applications?))\b/g;
+  // Possessing a software entitlement is an eligibility question, even
+  // though managing software licenses can be a learnable skill.
+  const softwarePossession=/\b(?:(?:hold|have|possess|obtain|maintain)\s+(?:(?:a|an|your own)\s+)?(?:(?:current|valid|active)\s+)?(?:software|saas)[ -]+licen[cs]es?|(?:contar\s+con|tener|poseer|obtener|mantener)\s+(?:(?:un[ao]s?)\s+)?licencias?\s+(?:de software|informaticas?))\b/;
+  const softwareEntitlementNoun=/^(?:(?:a|an|un[ao])\s+)?(?:(?:valid|current|active)\s+)?(?:(?:software|saas)[ -]+licen[cs]es?|licencias?\s+(?:de software|informaticas?))\b/;
   const softwareAsset=/\b(?:software|saas|application portfolio|aplicaciones|informatic[oa]s?)\b/;
   const assetDuty=/\b(?:manag\w*|audit\w*|inventory|inventario|usage|compliance|administr\w*|gestion\w*|control\w*)\b/;
   const endedCredential=/\b(?:expired|lapsed|revoked|inactive|formerly|vencid[oa]|caducad[oa]|revocad[oa]|inactiv[oa])\b/;
+  const negatedExpiry=/\b(?:not\s+(?:yet\s+)?expired|no\s+(?:vencid[oa]s?|caducad[oa]s?))\b/g;
+  const invalidCredential=/\b(?:invalid|invalid[oa]s?|not(?:\s+currently)?\s+(?:current|active|valid)|(?:non|no longer)[ -]+(?:current|active|valid)|no\s+(?:vigente|activ[oa]|valid[oa]))\b/;
   const otherCondition=/\b(?:experience|experienced|proficien\w*|fluen\w*|availability|right to work|work authori[sz]ation|must|mandatory|required|hold|manage\w*|audit\w*|experiencia|dominio|disponibilidad|obligatori[oa]|requerid[oa])\b/;
   const currencyTerms=/\b(?:current|active|valid|vigente|activ[oa]|valid[oa])\b/;
   const enrollmentTerms=/^(?:currently enrolled\b|currently studying\b|current (?:enrolment|enrollment)\b|ongoing (?:study|training|education)\b|(?:study|degree|diploma|training) in progress\b|estudios en curso\b|matriculacion vigente\b|actualmente matriculad[oa]\b)/;
@@ -85,6 +91,7 @@ const JobModel=(()=>{
   // from those markers. Inspect each scope before interpreting the main route.
   const embeddedObligation=/\b(?:completed|earned|completad[oa]|obtenid[oa]|must (?:have|hold)|requires?|se exige)\b/;
   const attachmentBoundary=/(\s+(?:together with|along with|alongside|while|with|junto con|mientras|con)\s+|[()[\]:]|\s+[–—]\s+)/;
+  const priorityQualifier=/^(?:required|mandatory|essential|obligatori[oa]s?|requerid[oa]s?|indispensable)\s*[.!]?$/;
   const additiveAttachment=/^(?:together with|along with|alongside|while|junto con|mientras)$/;
   const mandatoryBoundary=/(\s*(?:[;,!?]|&)\s*|\.\s+|\s+(?:but|however|pero|sin embargo|and|as well as|y|plus|ademas de|ademas)\s+)/;
   // Known compound subject names are atomic. Do not infer that arbitrary
@@ -137,7 +144,10 @@ const JobModel=(()=>{
     const start=parts.findIndex((part,i)=>i%2===0&&part.trim());
     const head=start<0?'':parts[start].trim();
     const primary=credentialText(head);
-    const mentions=credentialTerms.test(primary);
+    const softwareEntitlement=softwarePossession.test(head)||
+      (softwareEntitlementNoun.test(head)&&(Boolean(possession)||clause!==source||
+        /\b(?:required|mandatory|obligatori[oa]|requerid[oa])\s*[.!]?$/.test(head)));
+    const mentions=credentialTerms.test(primary)||Boolean(softwareEntitlement);
     const excluded=part=>rejectedEnrollment.test(part)||negatedRequirement(part);
     const enrollmentText=primary.replace(enrollmentPrefix,'').trim();
     const progress=certificationProgress.exec(enrollmentText);
@@ -145,15 +155,16 @@ const JobModel=(()=>{
     let attachedCredential=false,attachedCondition=false;
     for(let i=start+2;start>=0&&i<parts.length;i+=2){
       const qualifier=parts[i].trim(),connector=parts[i-1].trim();
-      if(!qualifier||excluded(qualifier))continue;
+      if(!qualifier||excluded(qualifier)||
+        ((connector==='('||connector===':')&&priorityQualifier.test(qualifier)))continue;
       const text=credentialText(qualifier).trim();
-      const credential=credentialTerms.test(text);
+      const credential=credentialTerms.test(text)||softwarePossession.test(qualifier)||softwareEntitlementNoun.test(qualifier);
       attachedCredential ||= credential;
       attachedCondition ||= credential||enrollmentTerms.test(text)||otherCondition.test(text)||mentionsDuration(text)||
         additiveAttachment.test(connector)||
         (mentions&&!enrolled&&text.length>0&&(connector==='with'||connector==='con'));
     }
-    const ambiguous=attachedCondition||
+    const ambiguous=Boolean(softwareEntitlement)||attachedCondition||
       (licenseTerms.test(primary)&&softwareAsset.test(head)&&assetDuty.test(head))||((mentions||attachedCredential)&&/\b(?:equivalen\w*|eligible for licensure)\b/.test(primary));
     let option='';
     if(!excluded(head)){
@@ -291,13 +302,13 @@ const JobModel=(()=>{
     }).join('');
   }
   function credentialEvidenceKind(title,details=title){
-    const text=credentialText(fold(title)), context=fold(details);
-    const notCurrent=/\b(?:(?:not|non|no longer)[ -]+(?:current|active|valid)|no\s+(?:vigente|activ[oa]|valid[oa]))\b/;
-    if(endedCredential.test(context)||limitingEvidence(context))return null;
+    const text=credentialText(fold(title).replace(negatedExpiry,' '));
+    const context=fold(details).replace(negatedExpiry,' ');
+    if(endedCredential.test(context)||invalidCredential.test(context)||limitingEvidence(context))return null;
     const kind=credentialKind(text)||(degreeLabel(title)?.clear?'completed-degree':null);
-    const current=currencyTerms.test(text)&&!notCurrent.test(context);
-    if(kind==='current-license'&&!current)return null;
-    if(kind==='current-certification'&&!current)return 'completed-certification';
+    // Negated expiry removes a blocker; only the confirmed title can
+    // positively establish that a credential is current.
+    if(kind==='current-license'&&!currencyTerms.test(text))return null;
     return kind;
   }
   function matchesCredentialRoute({option,subject,driving},fact){

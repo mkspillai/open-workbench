@@ -485,3 +485,59 @@ test('V8 Spanish mandatory possession frame and credential evidence',async t=>{
     });
   }
 });
+
+test('V9 software entitlements are credential conditions, while management is learnable',()=>{
+  for(const source of [
+    'Must hold a valid software license for AutoCAD.',
+    'Must have an active SaaS license.',
+    'A valid software license for AutoCAD is required.',
+    'Completed first aid certification with a valid software license for AutoCAD.',
+    'Debe contar con una licencia de software vigente para AutoCAD.',
+    'Debe poseer una licencia informática válida.',
+    'Experience managing software licenses and hold a valid software license for AutoCAD.',
+  ]){
+    const policy=J.credentialPolicy(source);
+    assert.equal(J.classifyKind(source),'credential',source);
+    assert.equal(policy.ambiguous,true,source);
+  }
+  for(const source of ['Must have experience managing valid software licenses.',
+    'Gestionar un inventario de licencias de software.',
+    'Debe gestionar licencias de software vigentes.']){
+    assert.equal(J.classifyKind(source),'experience-or-skill',source);
+  }
+});
+
+test('V9 priority qualifiers and credential expiry in evidence assessment',async t=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const ui=fs.readFileSync(require.resolve('./job-ui.js'),'utf8');
+  const matches=vm.runInNewContext('('+ui.slice(ui.indexOf('function jobCredentialSupported('),ui.indexOf('function jobAllowsStudy(')).trim()+')',{JobModel:J});
+  const en='Completed first aid certification',es='Certificación en primeros auxilios';
+  for(const [posting,title,allowed] of [
+    [en+' (required).','First aid certificate',true],
+    [en+': required','First aid certificate',true],
+    [es+' (obligatoria).','Certificado en primeros auxilios',true],
+    [en+' (required on weekends).','First aid certificate',false],
+    [es+': obligatoria licencia de conducir vigente.','Certificado en primeros auxilios',false],
+    [en+' (required) with a valid driving license.','First aid certificate',false],
+    [en,'First aid certificate, not expired',true],
+    [es,'Certificación en primeros auxilios no vencida',true],
+    [en,'First aid certificate, expired',false],
+    [es,'Certificación en primeros auxilios vencida',false],
+    ['Current first aid certification','First aid certificate, not expired',false],
+    ['Certificación vigente en primeros auxilios','Certificación en primeros auxilios no vencida',false],
+    ['Current first aid certification','Current first aid certificate, not expired',true],
+    ['Certificación vigente en primeros auxilios','Certificación vigente en primeros auxilios no vencida',true],
+    [en,'Not expired first aid certificate',true],
+    [en,'Current first aid certificate, not expired but revoked',false],
+    [es,'Certificación vigente en primeros auxilios no vencida pero revocada',false],
+    ['Current first aid certification','Current first aid certificate, not expired but invalid',false],
+    ['Current first aid certification','Current first aid certificate, not currently valid',false],
+    ['Certificación vigente en primeros auxilios','Certificación vigente en primeros auxilios no válida',false],
+    ['Current first aid certification','Current first aid certificate, non-current',false],
+  ]){
+    await t.test(posting+' ← '+title,()=>{
+      const fact={id:'cv1',group:'education',educationStatus:'completed',title,text:title};
+      assert.equal(matches(J.credentialPolicy(posting),[fact],{cv1:'supporting'}),allowed);
+    });
+  }
+});
