@@ -194,22 +194,11 @@ function jobCredentialSupported(policy,facts,roles){
   if(!policy.groups.length)return false;
   const compound=policy.groups.length>1;
   const evidence=facts.filter(f=>f.group==='education'&&roles[f.id]!=='limiting'&&(!compound||roles[f.id]==='supporting'));
-  const available=evidence.map(f=>f.educationStatus==='in-progress'?'enrollment':
-    f.educationStatus==='completed'?JobModel.credentialEvidenceKind(f.text):null);
-  // Distinct clauses need distinct user-confirmed entries. Match alternatives
-  // without requiring users to select entries in a particular order.
+  // Distinct mandatory groups need distinct confirmed entries.
   const assigned=new Map();
   function match(group,seen){
-    for(const [i,kind] of available.entries()){
-      if(seen.has(i))continue;
-      const options=policy.groups[group];
-      const matches=options.includes(kind)&&!kind?.endsWith('-certification');
-      // Current certification implies completion, never the reverse.
-      const certMatches=kind?.endsWith('-certification')&&policy.certifications[group].some(({option,subject})=>
-        (option==='completed-certification'||(kind==='current-certification'&&
-          JobModel.credentialEvidenceKind(evidence[i].title)==='current-certification'))&&
-        subject.every(term=>JobModel.certificationSubject(evidence[i].title).includes(term)));
-      if(!matches&&!certMatches)continue;
+    for(const [i,fact] of evidence.entries()){
+      if(seen.has(i)||!policy.groups[group].some(route=>JobModel.matchesCredentialRoute(route,fact)))continue;
       seen.add(i);
       if(!assigned.has(i)||match(assigned.get(i),seen)){assigned.set(i,group);return true;}
     }

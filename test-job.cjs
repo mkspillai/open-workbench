@@ -236,3 +236,65 @@ test('V4 retains the frozen Spanish certification title correspondence',()=>{
   assert.deepEqual(J.certificationSubject('Certificación técnica de automatización completada.'),
     J.certificationSubject('Certificado técnico de automatización'));
 });
+
+test('V5 personal licenses survive software duties while software assets are not credentials',()=>{
+  for(const source of [
+    "Valid driver's license required for on-site software asset management.",
+    'Driving licence required for managing software assets.',
+    'Electrical license required for managing software assets.',
+    'Licencia de conducir vigente para gestionar licencias de software.',
+    'Manage software license inventory and hold a current driving licence.',
+  ])assert.equal(J.classifyKind(source),'credential',source);
+  for(const source of ['Manage software license inventory.','Experience managing a license inventory for software assets.',
+    'Gestionar licencias de software.','Manage valid software licenses.',
+    'Experience auditing license usage across an application portfolio.'])
+    assert.equal(J.classifyKind(source),'experience-or-skill',source);
+});
+
+test('V5 credential categories, status and alternative routes stay distinct',async t=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const ui=fs.readFileSync(require.resolve('./job-ui.js'),'utf8');
+  const matcher=vm.runInNewContext('('+ui.slice(ui.indexOf('function jobCredentialSupported('),ui.indexOf('function jobAllowsStudy(')).trim()+')',{JobModel:J});
+  for(const [requirement,title,status,expected] of [
+    ['Completed diploma or certification in progress accepted.','Bookkeeping certification','in-progress',true],
+    ['Diploma completado o certificación en curso aceptada.','Certificación contable','in-progress',true],
+    ['Completed diploma or bookkeeping certification in progress accepted.','First aid certification','in-progress',false],
+    ['Completed diploma or certification in progress accepted.','Bookkeeping degree','in-progress',false],
+    ['Completed diploma or certification in progress accepted.','Bookkeeping certification','unknown',false],
+    ['Completed diploma or certification in progress is not accepted.','Bookkeeping certification','in-progress',false],
+    ['Completed diploma and certification in progress accepted.','Bookkeeping certification','in-progress',false],
+    ['Current certification in progress accepted.','Bookkeeping certification','in-progress',false],
+    ['Completed diploma or current certification required.','Bookkeeping certification','in-progress',false],
+    ['Completed bookkeeping credential required.','Bookkeeping certification','completed',true],
+    ['Completed bookkeeping credential required.','Current bookkeeping certification','completed',true],
+    ['Credencial contable completada.','Certificado contable','completed',true],
+    ['Completed bookkeeping credential required.','First aid certification','completed',false],
+    ['Completed bookkeeping credential required.','Bookkeeping certification expired','completed',false],
+    ['Completed bookkeeping credential required.','Bookkeeping certification','in-progress',false],
+    ['Completed bookkeeping credential required.','Bookkeeping certification','unknown',false],
+    ['Completed bookkeeping credential required.','Bookkeeping degree','completed',true],
+    ['Completed bookkeeping credential required.','Bookkeeping coursework','completed',false],
+    ['Completed bookkeeping degree required.','Bookkeeping credential','completed',false],
+    ['Completed bookkeeping degree required.','Bookkeeping certification','completed',false],
+    ['Completed bookkeeping diploma required.','Bookkeeping degree','completed',false],
+    ['Completed bookkeeping certification required.','Bookkeeping degree','completed',false],
+    ['Completed bookkeeping certification required.','Bookkeeping certification in progress','completed',false],
+    ['Current bookkeeping certification required.','Bookkeeping certification','completed',false],
+    ['Current bookkeeping certification required.','Current bookkeeping certification','completed',true],
+    ["Valid driver's license required for on-site software asset management.",'Valid driving licence','completed',false],
+    ["Valid driver's license required.",'Current driving licence','completed',true],
+    ['Licencia de conducir vigente.','Licencia de conducir vigente','completed',true],
+    ['Licencia de conducir vigente.','Licencia eléctrica vigente','completed',false],
+    ['Current driving licence required.','Driving licence expired','completed',false],
+    ['Licencia eléctrica vigente.','Licencia de conducir vigente','completed',false],
+    ['Current credential required.','Bookkeeping certification','completed',false],
+    ['Current driving licence required.','Driving licence','completed',false],
+    ['Current driving licence required.','Current driving licence','unknown',false],
+    ['Manage software license inventory and hold a current driving licence.','Current driving licence','completed',false],
+  ]){
+    await t.test(requirement+' ← '+title+' ('+status+')',()=>{
+      const fact={id:'cv1',group:'education',educationStatus:status,title,text:title};
+      assert.equal(matcher(J.credentialPolicy(requirement),[fact],{cv1:'supporting'}),expected);
+    });
+  }
+});

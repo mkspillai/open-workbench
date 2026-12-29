@@ -1052,4 +1052,22 @@ class JobReviewAudit(unittest.TestCase):
                 self.page.get_by_label('I checked the preview and approve the content for export.').check()
                 self.v4_check_credential(posting,allowed)
 
+    def test_v5_credential_routes_through_report_and_plan(self):
+        for title,status,posting,allowed in [
+            ('Bookkeeping certification','in-progress','Completed diploma or certification in progress accepted.',True),
+            ('Bookkeeping certification','in-progress','Current bookkeeping certification required.',False),
+            ('Bookkeeping certification','completed','Completed bookkeeping credential required.',True),
+            ('Bookkeeping credential','completed','Completed bookkeeping degree required.',False),
+            ('Valid driving licence','completed',"Valid driver's license required for on-site software asset management.",False),
+        ]:
+            with self.subTest(posting=posting):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Status',exact=True).select_option(status)
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+
 if __name__=='__main__': unittest.main()
