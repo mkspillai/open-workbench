@@ -298,3 +298,48 @@ test('V5 credential categories, status and alternative routes stay distinct',asy
     });
   }
 });
+
+test('V6 credential grammar preserves alternatives without dropping obligations',async t=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const ui=fs.readFileSync(require.resolve('./job-ui.js'),'utf8');
+  const matcher=vm.runInNewContext('('+ui.slice(ui.indexOf('function jobCredentialSupported('),ui.indexOf('function jobAllowsStudy(')).trim()+')',{JobModel:J});
+  const firstAid='Certificado en primeros auxilios', technical='Certificado técnico de automatización';
+  for(const [requirement,titles,expected] of [
+    ['Debe estar certificado en primeros auxilios',[firstAid],true],
+    ['Debe ser certificado técnico de automatización',[technical],true],
+    ['Las personas candidatas deben estar certificadas en primeros auxilios',[firstAid],true],
+    ['La persona candidata deberá tener certificación técnica de automatización',[technical],true],
+    ['Debe estar certificado en primeros auxilios',[technical],false],
+    ['Debe estar certificado en primeros auxilios',[firstAid+' vencido'],false],
+    ['Debe estar certificado en primeros auxilios',[firstAid,'in-progress'],false],
+    ['Debe estar certificado en primeros auxilios',[firstAid,'unknown'],false],
+    ['Debe estar certificado vigente en primeros auxilios',[firstAid],false],
+    ['Debe estar certificado vigente en primeros auxilios',[firstAid+' vigente'],true],
+    ['Applicants must be certified in first aid',['First aid certificate'],true],
+    ['The applicant must hold a current first aid certification',['First aid certificate'],false],
+    ['Completed certification in bookkeeping or payroll',['Payroll certification'],true],
+    ['Completed certification in bookkeeping or payroll',['Bookkeeping certification'],true],
+    ['Completed certification in bookkeeping or payroll',['First aid certification'],false],
+    ['Completed certification in bookkeeping or payroll',['Payroll degree'],false],
+    ['Completed certification in bookkeeping or payroll',['Payroll certification','in-progress'],false],
+    ['Current certification in bookkeeping or payroll',['Payroll certification'],false],
+    ['Current certification in bookkeeping or payroll',['Current payroll certification'],true],
+    ['Certificación completada en contabilidad o nómina',['Certificado de nómina'],true],
+    ['Certificación vigente en contabilidad o nómina',['Certificado de nómina'],false],
+    ['Completed certification in bookkeeping or current certification in payroll',['Payroll certification'],false],
+    ['Completed certification in bookkeeping or current certification in payroll',['Current payroll certification'],true],
+    ['Completed certification in bookkeeping and completed certification in payroll',['Bookkeeping certification'],false],
+    ['Completed certification in bookkeeping and completed certification in payroll',['Bookkeeping certification','Payroll certification'],true],
+    ['Completed certification in bookkeeping or payroll and current driving licence',['Payroll certification','Current driving licence'],false],
+    ['Completed certification in bookkeeping or equivalent experience',['Bookkeeping certification'],false],
+    ['Certification in bookkeeping or payroll must be current',['Bookkeeping certification'],false],
+    ['Certification in bookkeeping or payroll must be current',['Payroll certification'],false],
+  ]){
+    await t.test(requirement+' ← '+titles.join(' + '),()=>{
+      const evidence=titles.filter(x=>!['in-progress','unknown'].includes(x)).map((title,i)=>({
+        id:'cv'+i,group:'education',educationStatus:titles.includes('in-progress')?'in-progress':titles.includes('unknown')?'unknown':'completed',title,text:title,
+      }));
+      assert.equal(matcher(J.credentialPolicy(requirement),evidence,Object.fromEntries(evidence.map(f=>[f.id,'supporting']))),expected);
+    });
+  }
+});

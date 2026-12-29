@@ -55,9 +55,9 @@ const JobModel=(()=>{
     const x=fold(s);
     return /\b(?:not required|not necessary|not mandatory|not essential|not needed|not a requirement|must not|no es obligatori[oa]|no es necesari[oa]|no se requiere)\b/.test(x)||/\bno\b[^.\n]{0,80}\b(?:required|necessary|needed)\b/.test(x)||/\bsin\b[^.\n]{0,80}\b(?:requerid[oa]|necesari[oa]|obligatori[oa])\b/.test(x);
   }
-  const credentialTerms=/\b(?:licen[cs]es?|licensed|certification|certified|certificates?|diplomas?|degrees?|credentials?|bachelor(?:'s)?|master(?:'s)?|doctorate|ph\.?d\.?|professional registration|licencias?|certificacion|certificado|titulo|acreditacion|licenciatura|maestria|doctorado|credencial(?:es)?|permisos? de conducir|registro profesional|colegiacion)\b/;
+  const credentialTerms=/\b(?:licen[cs]es?|licensed|certifications?|certified|certificates?|diplomas?|degrees?|credentials?|bachelor(?:'s)?|master(?:'s)?|doctorate|ph\.?d\.?|professional registration|licencias?|certificacion(?:es)?|certificad[oa]s?|titulo|acreditacion|licenciatura|maestria|doctorado|credencial(?:es)?|permisos? de conducir|registro profesional|colegiacion)\b/;
   const licenseTerms=/\b(?:licen[cs]es?|licensed|professional registration|licencias?|permisos? de conducir|registro profesional|colegiacion)\b/;
-  const certificationTerms=/\b(?:certification|certificate|certified|certificacion|certificado|acreditacion)\b/;
+  const certificationTerms=/\b(?:certifications?|certificates?|certified|certificacion(?:es)?|certificad[oa]s?|acreditacion)\b/;
   const degreeTerms=/\b(?:degrees?|bachelor(?:'s)?|master(?:'s)?|doctorate|ph\.?d\.?|titulo|licenciatura|maestria|doctorado)\b/;
   const diplomaTerms=/\bdiplomas?\b/;
   const genericCredentialTerms=/\b(?:credentials?|credencial(?:es)?)\b/;
@@ -89,9 +89,21 @@ const JobModel=(()=>{
   const mandatoryLabel=/^(?:required|mandatory|essential|obligatorio|indispensable)\s*:\s*/;
   const enrollmentPrefix=/^(?:(?:(?:(?:the )?(?:applicants?|candidates?)|you)\s+)?must (?:be|have)\s+|debe (?:estar|tener)\s+)/;
   const certificationContextWords=new Set('must have hold possess completed earned obtain current valid active professional personal applicant applicants candidate candidates you needed necessary mandatory essential require obtain requires must-have accepted aceptado aceptada debe tener poseer completado completada obtenido obtenida vigente activo activa valido valida profesional obligatorio obligatoria requerido requerida requiere indispensable quien'.split(' '));
+  // Strip a positive requirement frame only for subject matching. The raw
+  // branch still supplies negation, credential type, status and obligations.
+  const subjectPrefix=/^(?:(?:(?:the\s+)?(?:applicants?|candidates?)\s+|you\s+)?must\s+(?:be|have|hold|possess)\s+|(?:(?:la persona candidata|las personas candidatas|el candidato|los candidatos|la candidata|las candidatas)\s+)?deb(?:e|en|era|eran)\s+(?:estar|ser|tener|poseer)\s+)/;
+  const subjectIntroducer=/\b(?:in|en|de)\s+([\p{L}\p{N}].*)$/u;
+  const ambiguousSubject=/\b(?:equivalen\w*|if|unless|provided|si|salvo|not|no|without|sin|accepted|aceptad[oa]s?|ongoing|experience|experiencia|skills?|habilidades?|eligible|eligibilidad)\b/;
+  function bareSubject(part){
+    const phrase=part.trim().replace(/\s+(?:(?:is\s+)?(?:required|mandatory)|(?:es\s+)?(?:obligatori[oa]|requerid[oa]))\s*[.!]?$/,'').replace(/[.!]$/,'').trim();
+    if(!/^[\p{L}\p{N}]+(?:[ -][\p{L}\p{N}]+){0,7}$/u.test(phrase)||
+      credentialTerms.test(phrase)||ambiguousSubject.test(phrase)||otherCondition.test(phrase)||
+      currencyTerms.test(phrase)||embeddedObligation.test(phrase)||endedCredential.test(phrase)||mentionsDuration(phrase))return [];
+    return certificationSubject(phrase);
+  }
   // Compare named certification terms with the confirmed credential title.
   function certificationSubject(s){
-    return (fold(s).match(/[\p{L}\p{N}]+/gu)||[]).filter(token=>
+    return (fold(s).replace(subjectPrefix,'').match(/[\p{L}\p{N}]+/gu)||[]).filter(token=>
       !commonWords.has(token)&&!certificationContextWords.has(token)&&!credentialTerms.test(token))
       .map(token=>token==='tecnica'?'tecnico':token);
   }
@@ -130,8 +142,10 @@ const JobModel=(()=>{
     const mixedEnrollment=enrolled&&(licenseTerms.test(enrollmentDetails)||
       (mentions&&(embeddedObligation.test(enrollmentDetails)||
         (certificationTerms.test(enrollmentDetails)&&currencyTerms.test(enrollmentDetails)))));
+    const introduced=subjectIntroducer.exec(primary);
+    const shared=Boolean(introduced&&option&&option!=='enrollment'&&option!=='certification-in-progress'&&option!=='current-license');
     return {
-      option,
+      option,shared,sharedSubject:shared?certificationSubject(introduced[1]):[],
       subject:option==='certification-in-progress'?certificationSubject(progress[1]):
         (option.endsWith('-certification')||option==='completed-credential'||(option==='current-license'&&!drivingLicense.test(primary)))?certificationSubject(primary):[],
       driving:option==='current-license'&&drivingLicense.test(primary),
@@ -145,25 +159,43 @@ const JobModel=(()=>{
   function credentialPolicy(s,reviewedAsCredential=false){
     if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded job text.');
     const normalized=fold(s).replace(/[’‘]/g,"'").replace(/,\s*(?=(?:and\/or|or|o|u)\s)/g,' ');
-    // Evaluate known mandatory clauses independently. Subject names in an
-    // alternative do not establish separate qualification routes.
+    // Mandatory groups remain separate. An untyped alternative inherits the
+    // nearest explicit route only when it is a bare, introduced subject.
     const clauses=normalized.split(mandatoryBoundary);
     const groups=[];
     let mentionsCredential=false,ambiguous=false,unsupportedCondition=false;
+    if(alternatives.test(normalized)&&clauses.some((part,i)=>i%2===1&&additiveBoundary.test(part.trim())))ambiguous=true;
     for(let i=0;i<clauses.length;i+=2){
       const clause=clauses[i].trim();
       if(!clause)continue;
       const joined=i>0&&additiveBoundary.test(clauses[i-1].trim());
       const branches=clause.split(alternatives);
       const routes=[];
+      let anchor=null,unreadableAlternative=false;
       for(const part of branches){
         const branch=credentialBranch(part);
         mentionsCredential ||= branch.mentionsCredential;
         ambiguous ||= branch.ambiguous;
-        if(branch.option)routes.push({option:branch.option,subject:branch.subject,driving:branch.driving});
-        else if(branches.length===1&&(branch.unsupported||(joined&&!branch.excluded)))unsupportedCondition=true;
+        if(branch.option){
+          const route={option:branch.option,subject:branch.subject,driving:branch.driving};
+          routes.push(route);
+          anchor=branch.shared?{route,subject:branch.sharedSubject}:null;
+        }else if(branches.length>1){
+          if(branch.excluded){anchor=null;continue;}
+          const subject=anchor&&!branch.mentionsCredential?bareSubject(part):[];
+          if(subject.length&&anchor.subject.length){
+            if(!anchor.route.subject.length)anchor.route.subject=anchor.subject;
+            routes.push({...anchor.route,subject});
+          }else{
+            unreadableAlternative=true;
+            anchor=null;
+          }
+        }else if(branch.unsupported||(joined&&!branch.excluded))unsupportedCondition=true;
       }
-      if(routes.length)groups.push(routes);
+      if(routes.length){
+        ambiguous ||= unreadableAlternative;
+        groups.push(routes);
+      }
     }
     if(!mentionsCredential&&!reviewedAsCredential)return {credential:false,groups:[],ambiguous:false};
     return {credential:true,groups,ambiguous:ambiguous||unsupportedCondition||(!mentionsCredential&&!groups.length)};
@@ -207,7 +239,7 @@ const JobModel=(()=>{
   function limitingEvidence(s){
     if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded evidence text.');
     const x=fold(s);
-    return /\b(?:no|not|without|never)\b[^.!?\n]{0,80}\b(?:experience|used|worked|training|certification|certificate|degree|licen[cs]e)\b/.test(x)||/\bsin\b[^.!?\n]{0,80}\b(?:experiencia|formacion|certificacion|certificado|titulo|licencia)\b/.test(x);
+    return /\b(?:no|not|without|never)\b[^.!?\n]{0,80}\b(?:experience|used|worked|training|certification|certificate|degree|licen[cs]e)\b/.test(x)||/\bsin\b[^.!?\n]{0,80}\b(?:experiencia|formacion|certificacion(?:es)?|certificad[oa]s?|titulo|licencia)\b/.test(x);
   }
   function mentionsDuration(s){
     if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded job text.');

@@ -1070,4 +1070,29 @@ class JobReviewAudit(unittest.TestCase):
                 self.page.get_by_label('I checked the preview and approve the content for export.').check()
                 self.v4_check_credential(posting,allowed)
 
+    def test_v6_shared_subjects_and_spanish_prefixes_in_report(self):
+        for title,posting,allowed in [
+            ('Certificado en primeros auxilios','Debe estar certificado en primeros auxilios',True),
+            ('Certificado técnico de automatización','Debe ser certificado técnico de automatización',True),
+            ('Payroll certification','Completed certification in bookkeeping or payroll',True),
+            ('Payroll certification','Current certification in bookkeeping or payroll',False),
+            ('Payroll certification','Completed certification in bookkeeping and completed certification in payroll',False),
+            ('Current driving licence',"Valid driver's license required for on-site software asset management.",False),
+        ]:
+            with self.subTest(posting=posting):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Status',exact=True).select_option('completed')
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+                if title=='Current driving licence':
+                    row=self.row()
+                    row.get_by_label('Requirement type (check suggestion)').select_option('experience-or-skill')
+                    row.get_by_label('Your assessment').select_option('missing')
+                    row.get_by_label('Next action').select_option('develop')
+                    self.assert_blocked('short course cannot establish')
+
 if __name__=='__main__': unittest.main()
