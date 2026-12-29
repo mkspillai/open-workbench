@@ -649,3 +649,63 @@ test('V11 credential boundaries for enrollment, issuer and education metadata', 
     });
   }
 });
+
+test('V12 bounded issuer punctuation, completion framing and experience disclaimers',async t=>{
+  const ui=require('node:fs').readFileSync(require.resolve('./job-ui.js'),'utf8');
+  const supports=require('node:vm').runInNewContext('('+ui.slice(ui.indexOf('function jobCredentialSupported('),ui.indexOf('function jobAllowsStudy(')).trim()+')',{JobModel:J});
+  const vm=require('node:vm');
+  const ctx=vm.createContext({console,JobModel:J,esc:s=>s});
+  vm.runInContext(ui,ctx);
+  const aid={title:'First aid certification'},degree={title:'BSc Computer Science'},full={title:'Degree in computer science'};
+  for(const [posting,fields,expected] of [
+    ['First aid certification from St. John Ambulance required.',{...aid,organization:'St. John Ambulance'},true],
+    ['First aid certification from City & Guilds required.',{...aid,organization:'City & Guilds'},true],
+    ['First aid certification from St. John Ambulance required.',{...aid,organization:'St. John'},false],
+    ['First aid certification from City & Guilds required.',{...aid,organization:''},false],
+    ['First aid certification from City & Guilds required.',{...aid,organization:'City and Guilds'},false],
+    ['First aid certification from City & Guilds and completed internship required.',{...aid,organization:'City & Guilds'},false],
+    ['First aid certification from St. John Ambulance. Two years of experience required.',{...aid,organization:'St. John Ambulance'},false],
+    ['First aid certification from City & Guilds or Red Cross required.',{...aid,organization:'City & Guilds'},false],
+    ['First aid certification from Red Cross & professional experience required.',{...aid,organization:'Red Cross & professional experience'},false],
+    ['First aid certification from O’Connor-Smith required.',{...aid,organization:"O'Connor-Smith"},true],
+    ['First aid certification from O’Connor-Smith required.',{...aid,organization:"O’Connor-Smith"},true],
+    ['Successfully completed degree in computer science required.',degree,true],
+    ['Successfully completed first aid certification required.',aid,true],
+    ['Must have successfully completed BSc Computer Science required.',degree,true],
+    ['Successfully completed degree in computer science required.',{title:'BSc History'},false],
+    ['Successfully completed degree in computer science required.',{...degree,educationStatus:'in-progress'},false],
+    ['Successfully completed first aid certification required.',{title:'First aid certification expired'},false],
+    ['Completado con éxito un grado en informática requerido.',{title:'Licenciatura en informática'},true],
+    ['Completada exitosamente la certificación en primeros auxilios requerida.',{title:'Certificado en primeros auxilios'},true],
+    ['Completed degree in computer science required.',{title:'Degree in computer science (no professional experience)'},true],
+    ['Completed degree in computer science required.',{...full,credentialEvidence:'No professional experience'},true],
+    ['Completed degree in computer science required.',{...full,credentialEvidence:'No professional experience; no degree'},false],
+    ['Completed degree in computer science required.',{title:'No degree in computer science'},false],
+    ['Completed degree in computer science required.',{...full,credentialEvidence:'Degree revoked. No professional experience.'},false],
+    ['Completed degree in computer science and professional experience required.',{...full,credentialEvidence:'No professional experience'},false],
+    ['Licenciatura en informática requerida.',{title:'Licenciatura en informática',credentialEvidence:'Sin experiencia profesional'},true],
+    ['Licenciatura en informática requerida.',{title:'Licenciatura en informática',credentialEvidence:'Sin experiencia profesional; sin título'},false],
+    ['Completed degree in computer science required.',{...full,credentialEvidence:'No experience, degree or certification'},false],
+  ]){
+    await t.test(posting+' ← '+JSON.stringify(fields),()=>{
+      const fact={id:'cv1',group:'education',educationStatus:'completed',organization:'',credentialEvidence:'',...fields};
+      fact.text=[fact.title,fact.organization,fact.credentialEvidence].join(' — ');
+      assert.equal(supports(J.credentialPolicy(posting),[fact],{cv1:'supporting'}),expected);
+      ctx.input=posting;ctx.fact=fact;
+      const result=vm.runInContext(`(()=>{
+        const row=jobNewRow(JobModel.parsePosting('Required:\\n- '+input)[0]);
+        row.status='documented';row.evidenceIds=[fact.id];row.evidenceRoles[fact.id]='supporting';
+        row.action='clarify';row.plan='include';jobReviewState={rows:[row],facts:[fact],course:null};
+        try{return {allowed:jobReport().includes('Your assessment: Demonstrated evidence'),report:jobReport()}}
+        catch(e){return {allowed:false,error:e.message}}
+      })()`,ctx);
+      assert.equal(result.allowed,expected);
+      if(!expected)assert.match(result.error,/cannot confirm/);
+      if(expected&&/no professional experience|sin experiencia profesional/i.test(fact.text)){
+        assert.match(result.report,/Selected evidence may contain limiting or conflicting wording/);
+      }
+    });
+  }
+  assert.equal(J.limitingEvidence('No professional experience'),true);
+  assert.equal(J.limitingEvidence('Sin experiencia profesional'),true);
+});

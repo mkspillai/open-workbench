@@ -1286,4 +1286,33 @@ class JobReviewAudit(unittest.TestCase):
                     self.row().get_by_label('Your assessment').select_option('partial')
                     self.assert_export_matches('Partial evidence')
 
+    def test_v12_issuer_completion_and_experience_across_outputs(self):
+        for posting,title,org,status,allowed in [
+            ('First aid certification from St. John Ambulance required.','First aid certification','St. John Ambulance','completed',True),
+            ('First aid certification from City & Guilds required.','First aid certification','City & Guilds','completed',True),
+            ('First aid certification from City & Guilds required.','First aid certification','City and Guilds','completed',False),
+            ('First aid certification from City & Guilds and completed internship required.','First aid certification','City & Guilds','completed',False),
+            ('Successfully completed degree in computer science required.','BSc Computer Science','','completed',True),
+            ('Successfully completed degree in computer science required.','BSc Computer Science','','in-progress',False),
+            ('Completado con éxito un grado en informática requerido.','Licenciatura en informática','','completed',True),
+            ('Completed degree in computer science required.','Degree in computer science (no professional experience)','','completed',True),
+            ('Completed degree in computer science required.','No degree in computer science','','completed',False),
+        ]:
+            with self.subTest(posting=posting,title=title,organization=org,status=status):
+                self.builder.get_by_role('button',name='Back',exact=True).click()
+                edu=self.builder.locator('[data-cv-record="cv3"]')
+                edu.get_by_label('Qualification or course title').fill(title)
+                edu.get_by_label('Organization (optional)').fill(org)
+                edu.get_by_label('Status',exact=True).select_option(status)
+                edu.get_by_role('checkbox').check()
+                self.builder.get_by_role('button',name='Next',exact=True).click()
+                self.page.get_by_label('I checked the preview and approve the content for export.').check()
+                self.v4_check_credential(posting,allowed)
+                if not allowed:
+                    self.review.get_by_role('button',name='Show development plan').click()
+                    self.assertIn('cannot confirm',self.review.locator('#job-error').inner_text())
+                    self.assertEqual(self.review.locator('#job-plan').text_content(),'')
+                    self.row().get_by_label('Your assessment').select_option('partial')
+                    self.assert_export_matches('Partial evidence')
+
 if __name__=='__main__': unittest.main()

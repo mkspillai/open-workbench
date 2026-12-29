@@ -101,7 +101,10 @@ const JobModel=(()=>{
   // conjuncts name a subject: separate obligations must still be checked.
   const compoundSubjects=/\b(?:health and safety|research and development|food and nutrition|(?:seguridad y salud|salud y seguridad)(?:\s+ocupacional)?|investigacion y desarrollo|alimentacion y nutricion)\b/g;
   function mandatoryClauses(text){
-    const subjects=[...text.matchAll(compoundSubjects)];
+    // Protect only bounded issuer-name punctuation, not arbitrary conjunctions.
+    // An unknown ampersand remains an ambiguous boundary, never an eligibility shortcut.
+    const issuerAtoms=/\s+(?:issued by|awarded by|from|(?:emitid[oa]s?|otorgad[oa]s?|expedid[oa]s?) por)\s+(?:(?:the|la|el|las|los)\s+)?(?:city\s*&\s*guilds\b|(?:st|ste|dr|sr|sra)\.\s+[\p{L}][\p{L}\p{N}'-]*)/gu;
+    const subjects=[...text.matchAll(compoundSubjects),...text.matchAll(issuerAtoms)];
     const clauses=[];
     let start=0;
     for(const boundary of text.matchAll(new RegExp(mandatoryBoundary.source,'g'))){
@@ -120,6 +123,17 @@ const JobModel=(()=>{
   // Strip a positive requirement frame only for subject matching. The raw
   // branch still supplies negation, credential type, status and obligations.
   const subjectPrefix=/^(?:(?:(?:the\s+)?(?:applicants?|candidates?)\s+|you\s+)?must\s+(?:be|have|hold|possess)\s+|(?:(?:la persona candidata|las personas candidatas|el candidato|los candidatos|la candidata|las candidatas)\s+)?deb(?:e|en|era|eran)\s+(?:estar|ser|tener|poseer)\s+)/;
+  // Normalize only an initial positive completion frame; keep the completion
+  // signal and preserve negation, award type, subject and trailing conditions.
+  function normalizeCompletionFrame(value){
+    const leading=value.toLowerCase().match(subjectPrefix)?.[0]||value.toLowerCase().match(spanishPossessionPrefix)?.[0]||'';
+    const prefix=value.slice(0,leading.length);
+    const rest=value.slice(prefix.length)
+      .replace(/^(?:successfully\s+completed|completed\s+successfully)\b/i,'completed')
+      .replace(/^(?:successfully\s+earned|earned\s+successfully)\b/i,'earned')
+      .replace(/^(?:completad[oa]|finalizad[oa])\s+(?:exitosamente|con\s+exito)\b/i,'completado');
+    return prefix+rest;
+  }
   const subjectIntroducer=/\b(?:in|en|de)\s+([\p{L}\p{N}].*)$/u;
   const ambiguousSubject=/\b(?:equivalen\w*|if|unless|provided|si|salvo|not|no|without|sin|accepted|aceptad[oa]s?|ongoing|experience|experiencia|skills?|habilidades?|eligible|eligibilidad)\b/;
   // Only strip clause-ending role framing. Words that name the credential
@@ -129,7 +143,7 @@ const JobModel=(()=>{
   const issuerSeparator=/\s+(?:issued by|awarded by|from|(?:emitid[oa]s?|otorgad[oa]s?|expedid[oa]s?) por)(?:\s+|$)/i;
   const priorityTail=/\s+(?:(?:is\s+)?(?:required|mandatory|essential)|(?:es\s+)?(?:obligatori[oa]s?|requerid[oa]s?))\s*[.!]?$/;
   function issuerName(value){
-    return compactSpacing(fold(value)).replace(/^(?:the|la|el|las|los)\s+/,'').replace(/[.!]+$/,'').trim();
+    return compactSpacing(fold(value)).replace(/[’‘]/g,"'").replace(/^(?:the|la|el|las|los)\s+/,'').replace(/[.!]+$/,'').trim();
   }
   function splitCredentialIssuer(head){
     const split=issuerSeparator.exec(head);
@@ -149,12 +163,12 @@ const JobModel=(()=>{
   }
   // Compare named certification terms with the confirmed credential title.
   function certificationSubject(s){
-    return (fold(s).replace(subjectPrefix,'').replace(roleFrame,'').match(/[\p{L}\p{N}]+/gu)||[]).filter(token=>
+    return (normalizeCompletionFrame(fold(s)).replace(subjectPrefix,'').replace(roleFrame,'').match(/[\p{L}\p{N}]+/gu)||[]).filter(token=>
       !commonWords.has(token)&&!certificationContextWords.has(token)&&!credentialTerms.test(token))
       .map(token=>token==='tecnica'?'tecnico':token);
   }
   function credentialBranch(source){
-    const clause=source.replace(mandatoryLabel,'');
+    const clause=normalizeCompletionFrame(source.replace(mandatoryLabel,''));
     const possession=spanishPossessionPrefix.exec(clause);
     // Only the leading "contar con" is framing. A later "con" can
     // introduce a separate condition and must still be inspected.
@@ -312,7 +326,7 @@ const JobModel=(()=>{
   function degreeSubject(text){
     const label=degreeLabel(text);
     if(label?.clear)return certificationSubject(label.subject);
-    const normalized=fold(text).replace(subjectPrefix,'').replace(roleFrame,'')
+    const normalized=normalizeCompletionFrame(fold(text)).replace(subjectPrefix,'').replace(roleFrame,'')
       .replace(/\b(?:bachelor|master)(?:'s)? of (?:science|arts)\b/,'degree')
       .replace(/\b(?:university|academic|universitari[oa]s?|academic[oa]s?)\b/g,' ');
     return certificationSubject(normalized.replace(degreeTerms,' '));
@@ -322,7 +336,7 @@ const JobModel=(()=>{
   function expandPostingDegreeLabels(input){
     return input.split(/(\s+(?:and\/or|and|or|y|o|u|pero|but|as well as)\s+|[;,]\s*)/i).map((part,i)=>{
       if(i%2===1)return part;
-      const normalized=part.normalize('NFKD').replace(/\p{M}/gu,'').trim();
+      const normalized=normalizeCompletionFrame(part.normalize('NFKD').replace(/\p{M}/gu,'').trim());
       const framed=normalized.match(/^(?:(?:(?:(?:the\s+)?(?:applicants?|candidates?)\s+|you\s+)?must\s+(?:have|hold|possess|be)|(?:(?:la persona candidata|las personas candidatas|el candidato|los candidatos|la candidata|las candidatas)\s+)?deb(?:e|en|era|eran)\s+(?:tener|poseer|ser)|(?:required|mandatory|essential|obligatorio|indispensable)\s*:|completed|completad[oa])\s*)+/i)?.[0]||'';
       const awardText=normalized.slice(framed.length).replace(/^(?:an?|un[ao]?)\s+/i,'');
       const requirementTail=/\s+(?:(?:is\s+)?(?:required|mandatory|essential)|(?:es\s+)?(?:requerid[oa]|obligatori[oa]))\s*[.!]?$/i;
@@ -339,7 +353,7 @@ const JobModel=(()=>{
   function credentialEvidenceKind(title,details=title){
     const text=credentialText(fold(title).replace(negatedExpiry,' '));
     const context=fold(title+' — '+details).replace(negatedExpiry,' ');
-    if(endedCredential.test(context)||invalidCredential.test(context)||limitingEvidence(context))return null;
+    if(endedCredential.test(context)||invalidCredential.test(context)||limitingCredentialEvidence(context))return null;
     const kind=credentialKind(text)||(degreeLabel(title)?.clear?'completed-degree':null);
     // Negated expiry removes a blocker; only the confirmed title can
     // positively establish that a credential is current.
@@ -360,6 +374,15 @@ const JobModel=(()=>{
     if(option==='completed-certification')return kind===option||kind==='current-certification';
     if(option==='current-license'&&driving&&!drivingLicense.test(fold(fact.title)))return false;
     return option===kind;
+  }
+  // The general evidence warning still includes lack of work experience.
+  // For credential validity, remove only a clearly bounded experience-only
+  // disclaimer. Lists (e.g. "no experience, degree or certificate") and other
+  // ambiguous negations stay intact and fail closed.
+  function limitingCredentialEvidence(context){
+    const scoped=context.replace(/\b(?:no|without)\s+(?:(?:professional|work|practical|prior|previous|relevant|industry|commercial)\s+){0,3}experience\b(?=\s*(?:[)\];.!?\n—]|$))/g,' ')
+      .replace(/\bsin\s+experiencia(?:\s+(?:profesional|laboral|practica|previa|relevante)){0,3}\b(?=\s*(?:[)\];.!?\n—]|$))/g,' ');
+    return limitingEvidence(scoped);
   }
   function limitingEvidence(s){
     if(typeof s!=='string'||s.length>maxPosting)throw Error('Use bounded evidence text.');
